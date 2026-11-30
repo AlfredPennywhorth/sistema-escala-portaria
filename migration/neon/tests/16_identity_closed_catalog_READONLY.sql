@@ -1,6 +1,12 @@
+\set ON_ERROR_STOP on
 -- REVIEW ONLY: catalog checks after a separately authorized closed-schema rehearsal.
 -- No JWT simulation: real identity and RPC tests remain required.
-BEGIN READ ONLY;
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL DateStyle = 'ISO, YMD';
+SET LOCAL IntervalStyle = 'iso_8601';
+SET LOCAL extra_float_digits = 3;
+
 DO $$
 DECLARE t text; r text; p text;
 BEGIN
@@ -34,5 +40,12 @@ BEGIN
   THEN RAISE EXCEPTION 'identity helper exposed'; END IF;
  END LOOP;
 END $$;
+DO $
+BEGIN
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.auxiliares t) IS DISTINCT FROM '069e31c002b034169b094f3615a1a7dc35e6e0871e54380463fb1adcbed2a129' THEN RAISE EXCEPTION 'operational fingerprint mismatch: auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.restricoes_auxiliares t) IS DISTINCT FROM '74884090ba42c71d07dc66c4ae59505f14c29b964a242aa6324a4904ff173c76' THEN RAISE EXCEPTION 'operational fingerprint mismatch: restricoes_auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t)-'revisao')::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizios t) IS DISTINCT FROM '0da211a7b9fd13f9ebe9fc126bc682971e46994e3d20cb3ebb6d5a7e5f023f3a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizios'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizio_itens t) IS DISTINCT FROM '96ffea5c9691bdd412138ed66c977728cb888141a86198ea38a701615a057f9a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizio_itens'; END IF;
+END $;
 SELECT 'CLOSED_IDENTITY_CATALOG_OK' AS result;
 ROLLBACK;
