@@ -6,7 +6,7 @@ SET LOCAL TIME ZONE 'UTC';
 SET LOCAL DateStyle = 'ISO, YMD';
 SET LOCAL IntervalStyle = 'iso_8601';
 SET LOCAL extra_float_digits = 3;
-DO $
+DO $$
 BEGIN
  IF current_database() <> 'portaria_restore_20261130' OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet OR inet_server_port() IS DISTINCT FROM 5433 THEN RAISE EXCEPTION 'wrong local restore'; END IF;
  IF (SELECT encode(sha256(convert_to(coalesce(string_agg(to_jsonb(t)::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.usuarios_auxiliares t) IS DISTINCT FROM 'd37e952a2cdd28ad74b48e571a1fd2d6c5e0fab33ad1599fb68c12644cdbf680' THEN RAISE EXCEPTION 'identity fingerprint mismatch'; END IF;
