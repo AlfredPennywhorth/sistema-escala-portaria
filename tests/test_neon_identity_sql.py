@@ -7,6 +7,23 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "migration/neon"
 
 class IdentitySqlTests(unittest.TestCase):
+    def test_dollar_delimiters(self):
+        for name, expected in (
+            ("tests/15_identity_mapping_PRIVATE_READONLY.sql", 1),
+            ("16_identity_closed_schema_REVIEW_ONLY.sql", 6),
+            ("tests/16_identity_closed_catalog_READONLY.sql", 2),
+        ):
+            with self.subTest(name=name):
+                s = (BASE / name).read_text()
+                self.assertNotRegex(s, r"(?<!\$)\$(?!\$)")
+                self.assertEqual(len(re.findall(r"\bDO\s+\$\$", s)), expected)
+                self.assertEqual(len(re.findall(r"\bEND\s+\$\$;", s)), expected)
+
+    def test_identity_wrapper(self):
+        s = (BASE / "16_identity_closed_schema_REVIEW_ONLY.sql").read_text()
+        self.assertIn("usuario_atual_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''", s)
+        self.assertIn("REVOKE ALL ON FUNCTION public.usuario_atual_id()", s)
+
     def test_private_mapping(self):
         s = (BASE / "tests/15_identity_mapping_PRIVATE_READONLY.sql").read_text()
         self.assertIn(r"\set ON_ERROR_STOP on", s)
