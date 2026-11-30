@@ -34,7 +34,12 @@ def query(sql, password, remote=False):
     env.update(PGPASSWORD=password, PGCLIENTENCODING="UTF8", PGCONNECT_TIMEOUT="15",
                PGSSLMODE="verify-full" if remote else "disable")
     if remote:
-        env["PGSSLROOTCERT"] = "system"
+        root_cert = os.environ.get("PGSSLROOTCERT", "system")
+        if root_cert != "system":
+            cert_path = Path(root_cert)
+            if not cert_path.is_absolute() or not cert_path.is_file():
+                raise RuntimeError("PGSSLROOTCERT must be system or an existing absolute certificate file.")
+        env["PGSSLROOTCERT"] = root_cert
         env["PGCHANNELBINDING"] = "require"
         env["PGGSSENCMODE"] = "disable"
     else:
