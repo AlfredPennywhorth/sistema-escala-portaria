@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import warnings
 
 PSQL = Path(r"C:\Program Files\PostgreSQL\17\bin\psql.exe")
 HOST = "ep-soft-band-b66bw530.c-2.sa-east-1.aws.neon.tech"
@@ -35,6 +36,7 @@ def query(sql, password, remote=False):
     if remote:
         env["PGSSLROOTCERT"] = "system"
         env["PGCHANNELBINDING"] = "require"
+        env["PGGSSENCMODE"] = "disable"
     else:
         env["PGOPTIONS"] = "-c default_transaction_read_only=on"
     host, port, db, user = (HOST, "5432", DB, OWNER) if remote else (
@@ -46,9 +48,7 @@ def query(sql, password, remote=False):
         env=env, timeout=180, check=False)
     if result.returncode:
         # stderr may contain personal values from a failing constraint. Never print it.
-        raise RuntimeError("psql failed (exit %d); details suppressed to protect data. "
-                           "Do not retry a transfer until destination is reconciled."
-                           % result.returncode)
+        raise RuntimeError(("DESTINO" if remote else "ORIGEM") + ": falha psql (codigo %d). Diagnostico sensivel omitido." % result.returncode)
     return result.stdout.decode("utf-8").strip()
 
 def fingerprint(table, target=False):
@@ -92,7 +92,9 @@ def destination_sql(payload, commit):
            THEN RAISE EXCEPTION 'security/integrity prerequisites missing'; END IF;
            END $$;""",
            "CREATE TEMP TABLE import_payload(data jsonb) ON COMMIT DROP;",
-           "INSERT INTO import_payload VALUES(convert_from(decode('" + encoded + "','base64'),'UTF8')::jsonb);"]
+           "CREATE TEMP TABLE import_wire(encoded text) ON COMMIT DROP;",
+           "COPY pg_temp.import_wire(encoded) FROM STDIN;", encoded, r"\.",
+           "INSERT INTO pg_temp.import_payload SELECT convert_from(decode(encoded,'base64'),'UTF8')::jsonb FROM pg_temp.import_wire;"]
     for table in TABLES:
         sql.append("CREATE TEMP TABLE stage_%s ON COMMIT DROP AS SELECT x.* FROM import_payload p CROSS JOIN LATERAL jsonb_populate_recordset(NULL::public.%s,p.data->'%s') x;" % (table,table,table))
     sql.extend([
@@ -115,7 +117,7 @@ def destination_sql(payload, commit):
     END $$;""")
     sql.append("SELECT 'FINGERPRINTS_OK';")
     sql.append("COMMIT;" if commit else "ROLLBACK;")
-    return "\n".join(sql)
+    return "\n".join(sql) + "\n"
 
 def main():
     if len(sys.argv)!=2 or sys.argv[1] not in ("--dry-run","--commit"):
@@ -125,8 +127,21 @@ def main():
     commit = sys.argv[1]=="--commit"
     print("Source: local 127.0.0.1:5433 / portaria_restore_20261130")
     print("Target: "+HOST+" / "+DB)
-    local = getpass.getpass("Local PostgreSQL password: ")
-    remote = getpass.getpass("Neon target owner password: ")
+    if not sys.stdin.isatty():
+        raise RuntimeError("Execute em terminal interativo, sem redirecionamento.")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        local = getpass.getpass("Local PostgreSQL password: ")
+        remote = getpass.getpass("Neon target owner password: ")
+    preflight = """BEGIN READ ONLY;
+    SELECT CASE WHEN current_database() = 'portaria_importacao_20261130'
+      AND current_user = 'rodizio_portas_owner'
+      AND (SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database()) = 'isolated-import:br-plain-recipe-b61kv29s:20261130'
+      THEN 'TARGET_OK' ELSE 'WRONG_TARGET' END;
+    COMMIT;"""
+    if query(preflight,remote,True)!="TARGET_OK":
+        raise RuntimeError("Destino nao confirmado; nenhuma transferencia iniciada.")
+    print("Destino confirmado; verificando origem local.")
     raw = query(source_sql(),local)
     del local
     payload = json.loads(raw)
@@ -149,6 +164,9 @@ def main():
 if __name__=="__main__":
     try:
         main()
+    except RuntimeError as exc:
+        print("TRANSFER STOPPED: "+str(exc),file=sys.stderr)
+        sys.exit(1)
     except (Exception,KeyboardInterrupt):
         print("TRANSFER STOPPED. No sensitive diagnostics printed. Check target independently before retry.",file=sys.stderr)
         sys.exit(1)
