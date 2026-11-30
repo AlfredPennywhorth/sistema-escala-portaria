@@ -1,6 +1,13 @@
+\set ON_ERROR_STOP on
 -- REVIEW ONLY. DO NOT RUN without separate authorization and verified Auth installation.
 -- Initial closed schema, not a complete application or Data API release.
 BEGIN;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL DateStyle = 'ISO, YMD';
+SET LOCAL IntervalStyle = 'iso_8601';
+SET LOCAL extra_float_digits = 3;
+SET LOCAL lock_timeout = '10s';
+SET LOCAL statement_timeout = '60s';
 DO $$
 BEGIN
  IF current_database() IS DISTINCT FROM 'portaria_importacao_20261130'
@@ -22,6 +29,13 @@ BEGIN
  THEN RAISE EXCEPTION 'unexpected existing policies'; END IF;
 END $$;
 LOCK TABLE public.auxiliares,public.restricoes_auxiliares,public.rodizios,public.rodizio_itens IN ACCESS EXCLUSIVE MODE;
+DO $
+BEGIN
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.auxiliares t) IS DISTINCT FROM '069e31c002b034169b094f3615a1a7dc35e6e0871e54380463fb1adcbed2a129' THEN RAISE EXCEPTION 'operational fingerprint mismatch: auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.restricoes_auxiliares t) IS DISTINCT FROM '74884090ba42c71d07dc66c4ae59505f14c29b964a242aa6324a4904ff173c76' THEN RAISE EXCEPTION 'operational fingerprint mismatch: restricoes_auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t)-'revisao')::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizios t) IS DISTINCT FROM '0da211a7b9fd13f9ebe9fc126bc682971e46994e3d20cb3ebb6d5a7e5f023f3a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizios'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizio_itens t) IS DISTINCT FROM '96ffea5c9691bdd412138ed66c977728cb888141a86198ea38a701615a057f9a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizio_itens'; END IF;
+END $;
 CREATE TABLE public.usuarios_auxiliares (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  user_id uuid NOT NULL UNIQUE REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
@@ -55,5 +69,28 @@ BEGIN
   END LOOP;
  END LOOP;
 END $$;
+DO $
+BEGIN
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.auxiliares t) IS DISTINCT FROM '069e31c002b034169b094f3615a1a7dc35e6e0871e54380463fb1adcbed2a129' THEN RAISE EXCEPTION 'operational fingerprint mismatch: auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.restricoes_auxiliares t) IS DISTINCT FROM '74884090ba42c71d07dc66c4ae59505f14c29b964a242aa6324a4904ff173c76' THEN RAISE EXCEPTION 'operational fingerprint mismatch: restricoes_auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t)-'revisao')::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizios t) IS DISTINCT FROM '0da211a7b9fd13f9ebe9fc126bc682971e46994e3d20cb3ebb6d5a7e5f023f3a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizios'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizio_itens t) IS DISTINCT FROM '96ffea5c9691bdd412138ed66c977728cb888141a86198ea38a701615a057f9a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizio_itens'; END IF;
+END $;
 -- Deliberate rollback: this artifact is a rehearsal proposal only.
+ROLLBACK;
+-- Independently verify persistent state after rollback in the same psql session.
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL DateStyle = 'ISO, YMD';
+SET LOCAL IntervalStyle = 'iso_8601';
+SET LOCAL extra_float_digits = 3;
+DO $
+BEGIN
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.auxiliares t) IS DISTINCT FROM '069e31c002b034169b094f3615a1a7dc35e6e0871e54380463fb1adcbed2a129' THEN RAISE EXCEPTION 'operational fingerprint mismatch: auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.restricoes_auxiliares t) IS DISTINCT FROM '74884090ba42c71d07dc66c4ae59505f14c29b964a242aa6324a4904ff173c76' THEN RAISE EXCEPTION 'operational fingerprint mismatch: restricoes_auxiliares'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t)-'revisao')::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizios t) IS DISTINCT FROM '0da211a7b9fd13f9ebe9fc126bc682971e46994e3d20cb3ebb6d5a7e5f023f3a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizios'; END IF;
+ IF (SELECT encode(sha256(convert_to(coalesce(string_agg((to_jsonb(t))::text,E'\n' ORDER BY t.id),''),'UTF8')),'hex') FROM public.rodizio_itens t) IS DISTINCT FROM '96ffea5c9691bdd412138ed66c977728cb888141a86198ea38a701615a057f9a' THEN RAISE EXCEPTION 'operational fingerprint mismatch: rodizio_itens'; END IF;
+END $;
+DO $ BEGIN IF to_regclass('public.usuarios_auxiliares') IS NOT NULL OR to_regprocedure('public.usuario_atual_id()') IS NOT NULL OR to_regprocedure('public.usuario_tem_perfil(text)') IS NOT NULL OR to_regprocedure('public.usuario_tem_vinculo()') IS NOT NULL THEN RAISE EXCEPTION 'rollback objects remain'; END IF; END $;
+SELECT 'CLOSED_SCHEMA_ROLLBACK_VERIFIED' AS result;
 ROLLBACK;
