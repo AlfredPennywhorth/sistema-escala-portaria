@@ -96,3 +96,35 @@ Executar manualmente apenas: segundo login Admin e um fluxo E2E representativo; 
 2. Antes de qualquer teste negativo de escrita, exigir autorização específica para uma branch Neon descartável, registrar identificação da fixture e plano de limpeza/reconciliação. Não executar esses testes na branch de homologação atualmente usada pelos três perfis.
 3. Manter **NO-GO**: o gate `jwt_two_admins_verified` continua pendente; eventual substituição exige decisão formal, não apenas edição de evidências.
 4. Documentar resultados agregados sem dados pessoais, UUIDs, OTP, JWT, headers ou senhas.
+
+
+## Replanejamento de 30/11/2026 — prazo vencido, dezembro em operação
+
+**NO-GO permanece.** A meta de 29/11/2026 não foi cumprida. Segundo o operador, a escala de dezembro foi criada no Supabase em operação. Não presumir contagens atuais, estado de publicação/travamento ou que o backup de 21/11 contém dezembro. Supabase permanece fonte oficial até cutover autorizado. Não definir data nova sem resolver acesso, backup e autenticação.
+
+### Auditoria de dependências da senha PostgreSQL
+
+Base master 22eecccf4f1fba63a3cb69898c0875ae2763f35b; PR #2 draft, head 6ba2b823f1e38e020b60ccfd2c0df9d2aa4af093 antes desta atualização.
+- src/lib/supabase.ts linhas 1–15: createClient com VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.
+- .env.example: somente essas duas variáveis; .github/workflows/build.yml linhas 31–35: mesmos segredos no build; package.json: SDK supabase-js.
+- Busca indexada na branch padrão: zero resultados DATABASE_URL, POSTGRES_PASSWORD, SUPABASE_DB_PASSWORD, postgresql://, SUPABASE_SERVICE_ROLE_KEY. Busca não garante ausência em arquivos não indexados, outras branches, serviços externos ou segredos.
+- Cloudflare/configurações de hospedagem externas, tarefas locais e integrações fora do repo não foram verificadas. Confirmar nomes de variáveis e consumidores sem revelar valores.
+- Redefinir senha do banco não é o mesmo que redefinir chave API ou senha de usuário Auth. Risco residual: conexões diretas, pooler, jobs e integrações com senha antiga. Exigir aprovação explícita, janela de baixo uso, identificação de responsáveis e teste funcional antes/depois. Não alterar senha, chaves, produção ou SQL12 nesta etapa.
+
+### Trilha A — origem, backup e migração
+1. Conferir configurações externas por nomes de variáveis; testar aplicação atual em leitura (login, escala de dezembro, relatório).
+2. Se autorizado, redefinir apenas senha PostgreSQL no painel Supabase, guardar em gerenciador de senhas; atualizar consumidores diretos identificados. Validar login/consulta e relatório de dezembro, sem criar ou editar escala real.
+3. Testar psql 17.12 via Session pooler com host exato do painel e transação read-only; não compartilhar senha ou URI com senha.
+4. Inventário consistente atualizado, incluindo dezembro: contagens das cinco tabelas, identidades, duplicidades, distribuição status/travado e itens por escala, anomalias históricas, integridade FK. Não tratar contagem de 21/11 como atual.
+5. Backup novo fora do repo, acesso restrito, formato custom pg_dump, manifesto SHA-256, pg_restore --list e restauração em PostgreSQL isolado compatível com schemas/extensões Supabase. Listagem/hash não comprovam restauração. Preservar backup anterior. Não importar roles globais cegamente; distinguir backup de dados/esquema do inventário de roles e dependências gerenciadas.
+6. Reconciliar cópia restaurada com snapshot exportado, preservar dezembro e histórico, mapear identidades de forma privada. Ensaiar importação somente em destino isolado autorizado. Não sobrepor fixtures a dados reais.
+7. Novo backup final após congelamento coordenado das escritas no momento do corte; reconciliar mudanças desde ensaio. Evitar operar dois bancos graváveis como fonte oficial.
+
+### Trilha B — aplicação e segurança
+- SQL13 seis provas funcionais e reconciliação aprovadas; concorrência pendente por entrega OTP. Perfil temporário revertido e endpoint bloqueado.
+- SQL12 preflight disponível; não aplicar antes dos gates intermediários, recuperação, revisão e autorização específica.
+- Homologação operacional, negativa DML/legada, OCC/histórico, dois admins, rollback e CI/review continuam obrigatórios.
+- PostgreSQL 17.12 local instalado e repo local confirmado em 6ba2b82 pelo operador. Não repetir instalação.
+
+### Gate temporal
+O verificador histórico scripts/check-neon-release-gates.mjs fixa 29/11/2026. Não alterar a data automaticamente nem usar a data vencida para simular autorização; quando nova janela for formalmente aprovada, adaptar contrato/testes e exigir evidências atuais de todos os 11 gates.
