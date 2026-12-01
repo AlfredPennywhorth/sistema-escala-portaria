@@ -1,0 +1,29 @@
+name: SRE review policy (offline)
+on:
+  pull_request:
+    paths:
+      - '.claude/skills/portaria-security-review/**'
+      - 'scripts/check-sre-review-policy.mjs'
+      - '.github/workflows/sre-review-policy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact PR revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node for offline policy validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: node --check scripts/check-sre-review-policy.mjs
+      - name: Check SRE review policy
+        run: node scripts/check-sre-review-policy.mjs
