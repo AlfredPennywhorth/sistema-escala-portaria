@@ -48,6 +48,20 @@ class IdentitySqlTests(unittest.TestCase):
         for table in ("auxiliares", "restricoes_auxiliares", "rodizios", "rodizio_itens"):
             self.assertEqual(s.count("operational fingerprint mismatch: "+table+"';"), 3)
 
+    def test_persistent_schema_gate(self):
+        s = (BASE / "17_identity_closed_schema_PERSIST_REVIEW_ONLY.sql").read_text()
+        self.assertIn(r"\set ON_ERROR_STOP on", s)
+        self.assertIn("PERSIST_EMPTY_SCHEMA_20261201", s)
+        self.assertLess(s.index(r"\if :authorized"), s.index("BEGIN;"))
+        self.assertEqual(len(re.findall(r"(?im)^COMMIT;", s)), 1)
+        self.assertNotRegex(s, r"(?im)^\s*(GRANT|INSERT|UPDATE|DELETE|DROP)\b")
+        self.assertNotRegex(s, r"(?<!\$)\$(?!\$)")
+        self.assertEqual(len(re.findall(r"\bDO\s+\$\$", s)), len(re.findall(r"\bEND\s+\$\$;", s)))
+        for check in ("identity constraints missing", "identity helper exposed", "unexpected Auth users", "public function exposed", "unexpected policy", "operational count mismatch", "effective column privilege"):
+            self.assertLess(s.index(check), s.index("COMMIT;"))
+        self.assertEqual(s.count("operational fingerprint mismatch:"), 12)
+        self.assertGreater(s.index("CLOSED_EMPTY_SCHEMA_COMMITTED"), s.index("COMMIT;"))
+
     def test_catalog(self):
         s = (BASE / "tests/16_identity_closed_catalog_READONLY.sql").read_text()
         self.assertIn(r"\set ON_ERROR_STOP on", s)
