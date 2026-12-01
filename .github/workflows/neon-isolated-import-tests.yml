@@ -1,0 +1,22 @@
+name: Neon isolated import offline tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/import-portaria-isolated-20261130.py'
+      - 'tests/test_portaria_isolated_import.py'
+      - 'tests/test_neon_identity_sql.py'
+      - 'migration/neon/**'
+      - '.github/workflows/neon-isolated-import-tests.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test (no database access)
+        run: |
+          python -m py_compile scripts/import-portaria-isolated-20261130.py
+          python -m unittest discover -s tests -p test_portaria_isolated_import.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_neon_identity_sql.py -v
