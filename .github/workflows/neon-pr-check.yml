@@ -67,6 +67,22 @@ jobs:
           CF_PAGES_BRANCH: feat/neon-operacional-copilot
           CF_PAGES_URL: https://a123bcde.rodizio-portaria-neon-hml.pages.dev
           VITE_NEON_SQL06_ENABLED: 'true'
+      - name: Build isolated identity onboarding preview (no SQL06)
+        run: npm run build:cloudflare-homologacao
+        env:
+          CF_PAGES: '1'
+          CF_PAGES_BRANCH: fix/neon-auth-isolado-20261207
+          CF_PAGES_URL: https://a123bcde.rodizio-portaria-neon-hml.pages.dev
+          VITE_NEON_SQL06_ENABLED: 'true'
+      - name: Reject identity preview on canonical or production host
+        shell: bash
+        run: |
+          if CF_PAGES=1 CF_PAGES_BRANCH=fix/neon-auth-isolado-20261207 CF_PAGES_URL=https://rodizio-portaria-neon-hml.pages.dev npm run build:cloudflare-homologacao; then
+            echo 'Unexpected canonical identity preview'; exit 1
+          fi
+          if CF_PAGES=1 CF_PAGES_BRANCH=fix/neon-auth-isolado-20261207 CF_PAGES_URL=https://rodizio-portaria.pages.dev npm run build:cloudflare-homologacao; then
+            echo 'Unexpected production identity preview'; exit 1
+          fi
       - name: Reject unauthorized branch and non-isolated preview
         shell: bash
         run: |
