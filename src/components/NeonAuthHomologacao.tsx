@@ -255,7 +255,7 @@ export function NeonAuthHomologacao() {
                 : 'Teste de escrita RLS não aprovado ou inconclusivo. Verifique os detalhes.');
               setResumo(JSON.stringify(retorno.dados, null, 2));
             })}
-          >Testar escrita RLS — restrições (HML)</button>}
+          >Testar escrita RLS — restrições (HML)</button>
           <button
             type="button"
             className="rounded-md border border-amber-600 bg-amber-50 px-4 py-3 text-amber-950 disabled:opacity-50"
