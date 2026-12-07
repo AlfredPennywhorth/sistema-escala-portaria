@@ -25,6 +25,8 @@ const identityPreview = branch === identityPreviewBranch;
 const env = {
   ...process.env,
   VITE_NEON_HOMOLOGACAO_ENABLED: 'true',
+  // Somente esta branch oferece a tela de ingresso; bloqueia rotas legadas com clientes de outras branches.
+  VITE_NEON_IDENTITY_PREVIEW: identityPreview ? 'true' : 'false',
   // O build padrão jamais habilita adaptadores de mutação, mesmo com variável herdada.
   VITE_NEON_SQL06_ENABLED: 'false',
   VITE_NEON_AUTH_URL: identityPreview
