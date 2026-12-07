@@ -13,6 +13,7 @@ import { verificarCatalogosNeon } from '../services/neon/catalogosReadService';
  * Não ativar sem domínio de teste autorizado pelo Neon Auth.
  */
 export function NeonAuthHomologacao() {
+  const identityOnly = import.meta.env.VITE_NEON_IDENTITY_PREVIEW === 'true';
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [codigo, setCodigo] = useState('');
@@ -53,6 +54,7 @@ export function NeonAuthHomologacao() {
         <p className="mt-2 text-sm text-slate-600">
           Ambiente de testes isolado. Não utilize senhas de produção enquanto as contas não forem migradas.
         </p>
+        {!identityOnly && <>
         <a
           className="mt-3 inline-block rounded-md border border-blue-600 px-4 py-2 text-sm font-medium text-blue-800"
           href="?operacional-neon=1"
@@ -65,6 +67,7 @@ export function NeonAuthHomologacao() {
         >
           Abrir minhas datas Neon (somente leitura, exige Auxiliar)
         </a>
+        </>}
         <form
           className="mt-5 space-y-3"
           onSubmit={(e) => {
@@ -144,11 +147,11 @@ export function NeonAuthHomologacao() {
             })}
           >Confirmar código e entrar</button>
         </section>
-        <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+        {!identityOnly && <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           Teste controlado somente em homologação: tenta criar uma restrição fictícia.
           Auxiliar deve receber bloqueio; Coordenadora e Administrador devem conseguir criar e excluir.
           O resultado indica se a limpeza foi confirmada.
-        </p>
+        </p>}
         <div className="mt-4 grid gap-2">
           <button
             type="button"
@@ -235,6 +238,7 @@ export function NeonAuthHomologacao() {
               setResumo(JSON.stringify(retorno.dados, null, 2));
             })}
           >Homologar permissões de Auxiliar</button>
+          {!identityOnly && <>
           <button
             type="button"
             className="rounded-md border border-amber-600 bg-amber-50 px-4 py-3 text-amber-950 disabled:opacity-50"
@@ -251,7 +255,7 @@ export function NeonAuthHomologacao() {
                 : 'Teste de escrita RLS não aprovado ou inconclusivo. Verifique os detalhes.');
               setResumo(JSON.stringify(retorno.dados, null, 2));
             })}
-          >Testar escrita RLS — restrições (HML)</button>
+          >Testar escrita RLS — restrições (HML)</button>}
           <button
             type="button"
             className="rounded-md border border-amber-600 bg-amber-50 px-4 py-3 text-amber-950 disabled:opacity-50"
@@ -288,6 +292,7 @@ export function NeonAuthHomologacao() {
               setResumo(JSON.stringify(retorno.dados, null, 2));
             })}
           >Testar proteção de escala travada (Admin HML)</button>
+          </>}
           <button
             type="button"
             className="rounded-md border border-slate-300 px-4 py-3 text-slate-800 disabled:opacity-50"
