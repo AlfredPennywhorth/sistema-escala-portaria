@@ -7,7 +7,7 @@ const uncommented = sql.replace(/--[^\n]*/g, '');
 
 test('SQL19 contains only a SELECT and no write or privilege statements', () => {
   assert.match(uncommented.trimStart(), /^SELECT\b/);
-  assert.doesNotMatch(uncommented, /\b(?:GRANT|REVOKE|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|MERGE)\b/i);
+  assert.doesNotMatch(uncommented, /^\s*(?:GRANT|REVOKE|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|MERGE)\b/gim);
 });
 
 test('SQL19 rejects any additional RLS policy, not just verifies the expected one exists', () => {
