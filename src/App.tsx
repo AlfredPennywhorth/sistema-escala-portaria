@@ -71,6 +71,12 @@ export function App() {
     // ex.: aff92e86.rodizio-portaria-neon-hml.pages.dev.
     // Restringir ao projeto Neon HML e exigir opt-in explícito na URL.
     // Nunca habilitar em rodizio-portaria.pages.dev ou em domínio externo.
+    // A prévia de identidades é dedicada ao login Neon Auth: nenhuma rota legada
+    // de RPC ou operação pode abrir outro cliente com endpoints hardcoded.
+    // As demais prévias preservam suas rotas de homologação anteriores.
+    if (import.meta.env.VITE_NEON_IDENTITY_PREVIEW === 'true') {
+      return <NeonAuthHomologacao />;
+    }
     const hostname = window.location.hostname.toLowerCase();
     const hostnameHml = hostname === 'rodizio-portaria-neon-hml.pages.dev' ||
       /^[a-z0-9-]+\.rodizio-portaria-neon-hml\.pages\.dev$/.test(hostname);
