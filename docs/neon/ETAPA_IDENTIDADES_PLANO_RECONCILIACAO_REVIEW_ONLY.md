@@ -17,7 +17,7 @@
 
 ## Fonte e tratamento privado
 
-O diagnóstico histórico da fonte local (SQL15, cópia de restauração de 2026-11-30) identificou 4 vínculos administrativos que correspondem a 3 identidades distintas. **O arquivo SQL15 e a tabela completa de correspondência não estão confirmados neste branch; devem ser reabertos e novamente auditados no ambiente privado antes de qualquer importação.**
+O diagnóstico histórico da fonte local identificou 4 vínculos administrativos que correspondem a 3 identidades distintas. O SQL15 original está versionado em `migration/neon/tests/15_identity_mapping_PRIVATE_READONLY.sql`, mas é restrito ao banco local `portaria_restore_20261130` e imprime identificadores individuais: **não executar esse arquivo na restauração de 07/12 nem compartilhar sua saída.** O SQL15B `migration/neon/tests/15b_identity_mapping_20261207_AGGREGATE_READONLY.sql` foi preparado para `127.0.0.1:5433` / `portaria_restore_20261207`, fingerprint de origem conhecido e somente resultados agregados; **não foi executado no PostgreSQL local nesta etapa**. A reconciliação privada entre cada identidade de origem e Neon Auth continua pendente.
 
 Para o par duplicado, aplicar *somente como critério proposto sujeito a nova auditoria* a escolha determinística `created_at ASC NULLS LAST, id ASC`. **Não eliminar vínculo na origem.** Documentar em arquivo local privado quais registros foram agrupados, por que o remanescente foi escolhido, se existe `auxiliar_id` preenchido e eventuais FKs entrantes. Não enviar e-mails, UUIDs de pessoas, tokens, códigos OTP ou credenciais à PR.
 
