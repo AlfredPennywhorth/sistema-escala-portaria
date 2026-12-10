@@ -264,7 +264,7 @@ export async function handleRodiziosRoute(
     const chaveExistente = new Set<string>();
 
     const processar = async (rodizioId: string, origem: 'oficial' | 'historico') => {
-      const itens = await buscarItensComAuxiliar(db, rodizioId);
+      const itens = await buscarItensComAuxiliar(db, rodizioId, false);
       for (const item of itens) {
         if (!item.auxiliar?.id) continue;
         const chave = `${item.data}-${item.porta.toLowerCase()}`;
