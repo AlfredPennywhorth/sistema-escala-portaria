@@ -1,8 +1,15 @@
 import { supabase } from '../lib/supabase';
+import { isWorkerApiEnabled, workerRequest } from '../lib/workerApi';
 import type { Rodizio, RodizioItem, Auxiliar } from '../types/supabase';
 import type { ServiceResult } from '../types/supabase';
 
 export async function obterMinhaAuxiliar(): Promise<ServiceResult<Auxiliar | null>> {
+  if (isWorkerApiEnabled()) {
+    const me = await workerRequest<{ auxiliar: Auxiliar | null }>('/api/me');
+    if (me.error) return { data: null, error: me.error };
+    return { data: me.data?.auxiliar ?? null, error: null };
+  }
+
   try {
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
@@ -47,6 +54,10 @@ export async function obterMinhaAuxiliar(): Promise<ServiceResult<Auxiliar | nul
 }
 
 export async function listarEscalasPublicadasOuTravadas(): Promise<ServiceResult<Rodizio[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio[]>('/api/rodizios/publicados');
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizios')
@@ -67,6 +78,12 @@ export async function listarEscalasPublicadasOuTravadas(): Promise<ServiceResult
 export async function listarEscalasPublicadasOuTravadasPorAuxiliar(
   auxiliarId: string
 ): Promise<ServiceResult<Rodizio[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio[]>('/api/area-auxiliar/escalas', {
+      query: { auxiliarId },
+    });
+  }
+
   try {
     const { data: rodiziosData, error: rodiziosError } = await supabase
       .from('rodizios')
@@ -104,6 +121,12 @@ export async function listarEscalasPublicadasOuTravadasPorAuxiliar(
 }
 
 export async function listarProximaEscala(auxiliarId: string): Promise<ServiceResult<RodizioItem | null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioItem | null>('/api/area-auxiliar/proxima-escala', {
+      query: { auxiliarId },
+    });
+  }
+
   try {
     const hoje = new Date().toISOString().split('T')[0];
 
@@ -131,6 +154,12 @@ export async function listarProximaEscala(auxiliarId: string): Promise<ServiceRe
 }
 
 export async function listarMinhasEscalas(auxiliarId: string): Promise<ServiceResult<(RodizioItem & { rodizio?: Rodizio })[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<(RodizioItem & { rodizio?: Rodizio })[]>('/api/area-auxiliar/minhas-escalas', {
+      query: { auxiliarId },
+    });
+  }
+
   try {
     const hoje = new Date().toISOString().split('T')[0];
 
@@ -152,6 +181,10 @@ export async function listarMinhasEscalas(auxiliarId: string): Promise<ServiceRe
 }
 
 export async function listarEscalaCompletaPublicada(rodizioId: string): Promise<ServiceResult<RodizioItem[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioItem[]>(`/api/area-auxiliar/escala-completa/${encodeURIComponent(rodizioId)}`);
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizio_itens')
@@ -170,6 +203,12 @@ export async function listarEscalaCompletaPublicada(rodizioId: string): Promise<
 }
 
 export async function listarMinhasDatas(auxiliarId: string): Promise<ServiceResult<RodizioItem[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioItem[]>('/api/area-auxiliar/minhas-datas', {
+      query: { auxiliarId },
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizio_itens')

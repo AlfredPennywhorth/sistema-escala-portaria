@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { isWorkerApiEnabled, workerRequest } from '../lib/workerApi';
 import type {
   Auxiliar,
   AuxiliarInput,
@@ -6,6 +7,12 @@ import type {
 } from '../types/supabase';
 
 export async function listarAuxiliares(incluirInativas = false): Promise<ServiceResult<Auxiliar[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar[]>('/api/auxiliares', {
+      query: { incluirInativas },
+    });
+  }
+
   try {
     let query = supabase
       .from('auxiliares')
@@ -29,6 +36,10 @@ export async function listarAuxiliares(incluirInativas = false): Promise<Service
 }
 
 export async function obterAuxiliarPorId(id: string): Promise<ServiceResult<Auxiliar | null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar | null>(`/api/auxiliares/${encodeURIComponent(id)}`);
+  }
+
   try {
     const { data, error } = await supabase
       .from('auxiliares')
@@ -49,6 +60,13 @@ export async function obterAuxiliarPorId(id: string): Promise<ServiceResult<Auxi
 export async function criarAuxiliar(input: AuxiliarInput): Promise<ServiceResult<Auxiliar>> {
   if (!input.nome || input.nome.trim() === '') {
     return { data: null, error: 'Nome é obrigatório' };
+  }
+
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar>('/api/auxiliares', {
+      method: 'POST',
+      body: input,
+    });
   }
 
   try {
@@ -74,6 +92,13 @@ export async function criarAuxiliar(input: AuxiliarInput): Promise<ServiceResult
 }
 
 export async function atualizarAuxiliar(id: string, input: Partial<AuxiliarInput>): Promise<ServiceResult<Auxiliar>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar>(`/api/auxiliares/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  }
+
   try {
     const updates: Record<string, unknown> = {};
 
@@ -114,6 +139,13 @@ export async function atualizarAuxiliar(id: string, input: Partial<AuxiliarInput
 }
 
 export async function desativarAuxiliar(id: string): Promise<ServiceResult<Auxiliar>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar>(`/api/auxiliares/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { ativa: false },
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('auxiliares')
@@ -133,6 +165,13 @@ export async function desativarAuxiliar(id: string): Promise<ServiceResult<Auxil
 }
 
 export async function reativarAuxiliar(id: string): Promise<ServiceResult<Auxiliar>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Auxiliar>(`/api/auxiliares/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { ativa: true },
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('auxiliares')

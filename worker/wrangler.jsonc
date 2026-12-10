@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sistema-escala-portaria-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    // URL pública do Neon Auth (usada apenas para validar JWT via /.well-known/jwks.json)
+    "NEON_AUTH_URL": "https://ep-soft-band-b66bw530.neonauth.c-2.sa-east-1.aws.neon.tech/portaria_importacao_20261130/auth",
+    // Origens permitidas para CORS (separadas por vírgula; suporta subdomínios *.pages.dev via sufixo)
+    "ALLOWED_ORIGINS": "https://rodizio-portaria-neon-hml.pages.dev,https://*.rodizio-portaria-neon-hml.pages.dev,http://localhost:5173"
+  }
+  // SECRETS OBRIGATÓRIOS (nunca colocar aqui; configurar via `npx wrangler secret put`):
+  // - DATABASE_URL: string de conexão PostgreSQL do Neon (com sslmode=require)
+}

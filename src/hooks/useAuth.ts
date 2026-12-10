@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { AuthUser, UsuarioPerfil } from '../types/auth';
 import * as authService from '../services/authService';
 import { supabase } from '../lib/supabase';
+import { obterNeonAuthClient } from '../lib/neonAuthOnly';
+import { isWorkerApiEnabled } from '../lib/workerApi';
 
 interface UseAuthReturn {
   usuario: AuthUser | null;
@@ -67,12 +69,20 @@ export function useAuth(): UseAuthReturn {
     
     init();
     
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      clearTimeout(timeout);
-      if (mounted) {
-        carregarSessao();
-      }
-    });
+    const authListener = isWorkerApiEnabled()
+      ? obterNeonAuthClient().onAuthStateChange(() => {
+          clearTimeout(timeout);
+          if (mounted) {
+            carregarSessao();
+          }
+        })
+      : supabase.auth.onAuthStateChange(() => {
+          clearTimeout(timeout);
+          if (mounted) {
+            carregarSessao();
+          }
+        });
+    const { data: { subscription } } = authListener;
 
     return () => {
       mounted = false;

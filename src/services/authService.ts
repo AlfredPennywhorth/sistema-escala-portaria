@@ -1,4 +1,6 @@
 import { supabase } from '../lib/supabase';
+import { obterNeonAuthClient } from '../lib/neonAuthOnly';
+import { isWorkerApiEnabled, workerRequest } from '../lib/workerApi';
 import type { AuthUser, UsuarioPerfil, PerfilUsuario } from '../types/auth';
 import type { ServiceResult } from '../types/auth';
 
@@ -17,6 +19,26 @@ export async function obterSessaoAtual(): Promise<ServiceResult<import('@supabas
 }
 
 export async function obterUsuarioAtual(): Promise<ServiceResult<AuthUser | null>> {
+  if (isWorkerApiEnabled()) {
+    try {
+      const { data, error } = await obterNeonAuthClient().getUser();
+      if (error) return { data: null, error: error.message };
+      if (!data.user) return { data: null, error: null };
+      return {
+        data: {
+          id: data.user.id,
+          email: data.user.email ?? '',
+          email_confirmed_at: data.user.email_confirmed_at ?? null,
+          created_at: data.user.created_at ?? new Date().toISOString(),
+          updated_at: data.user.updated_at ?? new Date().toISOString(),
+        },
+        error: null,
+      };
+    } catch {
+      return { data: null, error: 'Erro ao obter usuário' };
+    }
+  }
+
   try {
     const { data, error } = await supabase.auth.getUser();
 
@@ -51,6 +73,29 @@ export async function loginComEmailSenha(email: string, senha: string): Promise<
     return { data: null, error: 'Senha deve ter pelo menos 6 caracteres' };
   }
 
+  if (isWorkerApiEnabled()) {
+    try {
+      const { data, error } = await obterNeonAuthClient().signInWithPassword({
+        email: email.trim(),
+        password: senha,
+      });
+      if (error) return { data: null, error: error.message };
+      if (!data.user) return { data: null, error: 'Falha ao fazer login' };
+      return {
+        data: {
+          id: data.user.id,
+          email: data.user.email ?? '',
+          email_confirmed_at: data.user.email_confirmed_at ?? null,
+          created_at: data.user.created_at ?? new Date().toISOString(),
+          updated_at: data.user.updated_at ?? new Date().toISOString(),
+        },
+        error: null,
+      };
+    } catch {
+      return { data: null, error: 'Erro ao fazer login' };
+    }
+  }
+
   try {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -80,6 +125,15 @@ export async function loginComEmailSenha(email: string, senha: string): Promise<
 }
 
 export async function logout(): Promise<ServiceResult<null>> {
+  if (isWorkerApiEnabled()) {
+    try {
+      const { error } = await obterNeonAuthClient().signOut();
+      return { data: null, error: error?.message ?? null };
+    } catch {
+      return { data: null, error: 'Erro ao fazer logout' };
+    }
+  }
+
   try {
     const { error } = await supabase.auth.signOut();
 
@@ -192,6 +246,15 @@ export async function atualizarSenha(novaSenha: string): Promise<ServiceResult<n
 }
 
 export async function obterPerfilUsuarioAtual(): Promise<ServiceResult<UsuarioPerfil | null>> {
+  if (isWorkerApiEnabled()) {
+    const user = await obterUsuarioAtual();
+    if (user.error) return { data: null, error: user.error };
+    if (!user.data) return { data: null, error: null };
+    const me = await workerRequest<{ perfil: UsuarioPerfil | null }>('/api/me');
+    if (me.error) return { data: null, error: me.error };
+    return { data: me.data?.perfil ?? null, error: null };
+  }
+
   try {
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 

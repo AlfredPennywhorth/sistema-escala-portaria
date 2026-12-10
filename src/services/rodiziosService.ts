@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { isWorkerApiEnabled, workerRequest } from '../lib/workerApi';
 import type {
   Rodizio,
   RodizioItem,
@@ -9,6 +10,10 @@ import type {
 } from '../types/supabase';
 
 export async function listarRodizios(): Promise<ServiceResult<Rodizio[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio[]>('/api/rodizios');
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizios')
@@ -26,6 +31,10 @@ export async function listarRodizios(): Promise<ServiceResult<Rodizio[]>> {
 }
 
 export async function listarRodiziosPublicadosOuTravados(): Promise<ServiceResult<Rodizio[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio[]>('/api/rodizios/publicados');
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizios')
@@ -44,6 +53,10 @@ export async function listarRodiziosPublicadosOuTravados(): Promise<ServiceResul
 }
 
 export async function listarHistoricoTravado(): Promise<ServiceResult<Rodizio[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio[]>('/api/rodizios/historico-travado');
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizios')
@@ -62,6 +75,10 @@ export async function listarHistoricoTravado(): Promise<ServiceResult<Rodizio[]>
 }
 
 export async function obterRodizioComItens(rodizioId: string): Promise<ServiceResult<RodizioComItens | null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioComItens | null>(`/api/rodizios/${encodeURIComponent(rodizioId)}`);
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -101,6 +118,10 @@ export async function obterRodizioComItens(rodizioId: string): Promise<ServiceRe
 }
 
 export async function listarRodiziosTravadosComItens(): Promise<ServiceResult<HistoricoRodizioComItens[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<HistoricoRodizioComItens[]>('/api/rodizios/historico-travado-com-itens');
+  }
+
   try {
     const { data: rodizios, error: rodiziosError } = await supabase
       .from('rodizios')
@@ -183,6 +204,13 @@ export async function registrarHistoricoRealizado(
   mesAno: string,
   itens: RegistroHistoricoInput[]
 ): Promise<ServiceResult<Rodizio>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio>('/api/rodizios/historico-realizado', {
+      method: 'POST',
+      body: { mesAno, itens },
+    });
+  }
+
   try {
     const tituloHistorico = `Histórico Realizado — ${mesAno}`;
     
@@ -279,6 +307,13 @@ export async function criarRodizio(input: RodizioInput): Promise<ServiceResult<R
     return { data: null, error: 'Data de fim é obrigatória' };
   }
 
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio>('/api/rodizios', {
+      method: 'POST',
+      body: input,
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('rodizios')
@@ -307,6 +342,13 @@ export async function salvarItensRodizio(
   rodizioId: string,
   itens: RodizioItemInput[]
 ): Promise<ServiceResult<RodizioItem[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioItem[]>(`/api/rodizios/${encodeURIComponent(rodizioId)}/itens`, {
+      method: 'PUT',
+      body: { itens },
+    });
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -360,6 +402,12 @@ export async function salvarItensRodizio(
 }
 
 export async function publicarRodizio(rodizioId: string): Promise<ServiceResult<Rodizio>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio>(`/api/rodizios/${encodeURIComponent(rodizioId)}/publicar`, {
+      method: 'POST',
+    });
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -393,6 +441,12 @@ export async function publicarRodizio(rodizioId: string): Promise<ServiceResult<
 }
 
 export async function travarRodizio(rodizioId: string): Promise<ServiceResult<Rodizio>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio>(`/api/rodizios/${encodeURIComponent(rodizioId)}/travar`, {
+      method: 'POST',
+    });
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -443,6 +497,12 @@ export async function travarRodizio(rodizioId: string): Promise<ServiceResult<Ro
 }
 
 export async function cancelarRodizio(rodizioId: string): Promise<ServiceResult<Rodizio>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<Rodizio>(`/api/rodizios/${encodeURIComponent(rodizioId)}/cancelar`, {
+      method: 'POST',
+    });
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -476,6 +536,12 @@ export async function cancelarRodizio(rodizioId: string): Promise<ServiceResult<
 }
 
 export async function excluirRodizioRascunho(rodizioId: string): Promise<ServiceResult<null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<null>(`/api/rodizios/${encodeURIComponent(rodizioId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   try {
     const { data: rodizioData, error: rodizioError } = await supabase
       .from('rodizios')
@@ -511,6 +577,12 @@ export async function excluirRodizioRascunho(rodizioId: string): Promise<Service
 }
 
 export async function buscarRodizioPorMesAno(ano: number, mes: number): Promise<ServiceResult<RodizioComItens | null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RodizioComItens | null>('/api/rodizios/por-mes', {
+      query: { ano, mes },
+    });
+  }
+
   try {
     const dataInicio = `${ano}-${String(mes).padStart(2, '0')}-01`;
     const ultimoDia = new Date(ano, mes, 0).getDate();
@@ -585,6 +657,12 @@ export async function buscarEscalaMensalConsolidada(
   ano: number,
   mes: number
 ): Promise<ServiceResult<EscalaMensalConsolidada | null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<EscalaMensalConsolidada | null>('/api/rodizios/escala-consolidada', {
+      query: { ano, mes },
+    });
+  }
+
   try {
     const dataInicio = `${ano}-${String(mes).padStart(2, '0')}-01`;
     const ultimoDia = new Date(ano, mes, 0).getDate();

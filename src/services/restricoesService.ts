@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { isWorkerApiEnabled, workerRequest } from '../lib/workerApi';
 import type {
   RestricaoAuxiliar,
   RestricaoInput,
@@ -7,6 +8,18 @@ import type {
 } from '../types/supabase';
 
 export async function listarRestricoes(filtros?: RestricaoFiltros): Promise<ServiceResult<RestricaoAuxiliar[]>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RestricaoAuxiliar[]>('/api/restricoes', {
+      query: {
+        auxiliarId: filtros?.auxiliarId,
+        dataInicio: filtros?.dataInicio,
+        diaSemana: filtros?.diaSemana,
+        porta: filtros?.porta,
+        incluirInativas: filtros?.incluirInativas,
+      },
+    });
+  }
+
   try {
     let query = supabase
       .from('restricoes_auxiliares')
@@ -55,6 +68,12 @@ export async function listarRestricoesPorAuxiliarEPeriodo(
   _dataFim: string
 ): Promise<ServiceResult<RestricaoAuxiliar[]>> {
   void _dataFim; // unused parameter
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RestricaoAuxiliar[]>('/api/restricoes', {
+      query: { auxiliarId, dataInicio, incluirInativas: false },
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('restricoes_auxiliares')
@@ -80,6 +99,13 @@ export async function criarRestricao(input: RestricaoInput): Promise<ServiceResu
 
   if (!input.data && input.dia_semana === undefined && !input.porta) {
     return { data: null, error: 'Informe a data, o dia da semana ou a porta para a restrição' };
+  }
+
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RestricaoAuxiliar>('/api/restricoes', {
+      method: 'POST',
+      body: input,
+    });
   }
 
   try {
@@ -111,6 +137,13 @@ export async function atualizarRestricao(
   id: string,
   input: Partial<RestricaoInput>
 ): Promise<ServiceResult<RestricaoAuxiliar>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RestricaoAuxiliar>(`/api/restricoes/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  }
+
   try {
     const updates: Record<string, unknown> = {};
 
@@ -160,6 +193,12 @@ export async function atualizarRestricao(
 }
 
 export async function excluirRestricao(id: string): Promise<ServiceResult<null>> {
+  if (isWorkerApiEnabled()) {
+    return workerRequest<null>(`/api/restricoes/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
   try {
     const { error } = await supabase
       .from('restricoes_auxiliares')
@@ -189,6 +228,12 @@ export async function listarRestricoesPorPeriodo(
   _dataFim: string
 ): Promise<ServiceResult<RestricaoAuxiliar[]>> {
   void _dataFim; // unused parameter
+  if (isWorkerApiEnabled()) {
+    return workerRequest<RestricaoAuxiliar[]>('/api/restricoes', {
+      query: { dataInicio, incluirInativas: false },
+    });
+  }
+
   try {
     const { data, error } = await supabase
       .from('restricoes_auxiliares')

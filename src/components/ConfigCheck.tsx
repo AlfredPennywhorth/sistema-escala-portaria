@@ -1,7 +1,10 @@
 import { AlertTriangle, Settings, CheckCircle } from 'lucide-react';
+import { isWorkerApiEnabled } from '../lib/workerApi';
 
 function checkConfig() {
-  const vars = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'];
+  const vars = isWorkerApiEnabled()
+    ? ['VITE_WORKER_API_URL', 'VITE_NEON_AUTH_URL']
+    : ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'];
   const missing: string[] = [];
 
   for (const v of vars) {
@@ -53,7 +56,9 @@ export function ConfigCheck() {
     <div className="fixed bottom-4 right-4 max-w-xs bg-green-50 border border-green-200 rounded-xl p-3 shadow-lg z-50 no-print">
       <div className="flex items-center gap-2 text-green-700">
         <CheckCircle className="w-4 h-4" />
-        <span className="text-sm font-medium">Supabase configurado</span>
+        <span className="text-sm font-medium">
+          {isWorkerApiEnabled() ? 'API Neon (Worker) configurada' : 'Supabase configurado'}
+        </span>
       </div>
     </div>
   );
