@@ -61,14 +61,9 @@ export function LoginPage() {
                 <div className="flex items-start gap-3">
                   <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
                   <div>
-                    <p className="font-medium text-amber-800">Sem permissão de administrador</p>
+                    <p className="font-medium text-amber-800">Acesso padrão</p>
                     <p className="text-sm text-amber-700 mt-1">
-                      Você está logado, mas não possui perfil admin. 
-                      Algumas funcionalidades estão bloqueadas.
-                    </p>
-                    <p className="text-xs text-amber-600 mt-2 font-mono">
-                      INSERT INTO usuarios_auxiliares (user_id, perfil) 
-                      VALUES ('{usuario.id}', 'admin');
+                      Você está logado com acesso padrão. Algumas funcionalidades administrativas estão disponíveis apenas para administradores.
                     </p>
                   </div>
                 </div>

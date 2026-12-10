@@ -112,8 +112,14 @@ export function RodizioAdmin() {
       return () => clearTimeout(timeout);
     }
 
+    setErro(null);
+    if (!usuario || !isAdmin) {
+      setCarregando(false);
+      return;
+    }
+
     carregarRodizios();
-  }, [loadingAuth]);
+  }, [loadingAuth, usuario?.id, isAdmin]);
 
   async function carregarRodizios() {
     setCarregando(true);
@@ -487,16 +493,11 @@ async function handleGerarSugestao(rodizio: Rodizio) {
           </div>
           <h2 className="text-xl font-bold text-slate-800 mb-2">Sem Permissão</h2>
           <p className="text-slate-600 mb-4">
-            Você está logado como <strong>{usuario.email}</strong>, mas não possui perfil de administrador.
+            Você está logado como <strong>{usuario.email}</strong>, mas não possui permissão para acessar esta área.
           </p>
-          <p className="text-sm text-slate-500 mb-6">
-            Para ter acesso, um admin precisa vincular seu usuário à tabela <code>usuarios_auxiliares</code> com perfil <code>admin</code>.
+          <p className="text-sm text-slate-500">
+            Caso precise de acesso administrativo, solicite à coordenação ou ao administrador do sistema.
           </p>
-          <div className="bg-slate-100 rounded-lg p-4 text-left">
-            <p className="text-xs font-mono text-slate-600">
-              SQL para adicionar: INSERT INTO usuarios_auxiliares (user_id, perfil) VALUES ('{usuario.id}', 'admin');
-            </p>
-          </div>
         </div>
       </div>
     );
