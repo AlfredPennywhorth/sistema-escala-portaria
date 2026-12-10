@@ -242,7 +242,7 @@ test('Locked rodizio (even when travado=false but status=travado) returns 409 on
   assert.equal(deletar.status, 409);
 });
 
-test('POST /api/rodizios/historico acquires advisory lock and returns 409 on existing locked month', async () => {
+test('POST /api/rodizios/historico-realizado acquires advisory lock and returns 409 on existing locked month', async () => {
   const { handler, queries } = criarHandlerComMock((sql, params) => {
     const perfil = perfilMockPorSql(sql, params);
     if (perfil !== null) return perfil;
@@ -254,7 +254,7 @@ test('POST /api/rodizios/historico acquires advisory lock and returns 409 on exi
   });
 
   const res = await handler(
-    new Request('https://api.example.invalid/api/rodizios/historico', {
+    new Request('https://api.example.invalid/api/rodizios/historico-realizado', {
       method: 'POST',
       headers: { Authorization: 'Bearer token-admin', 'Content-Type': 'application/json' },
       body: JSON.stringify({
