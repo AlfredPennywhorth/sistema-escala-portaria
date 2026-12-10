@@ -30,9 +30,7 @@ test.before(async () => {
     entryPoints: [WORKER_ENTRY],
     bundle: true,
     format: 'esm',
-    platform: 'neutral',
-    mainFields: ['module', 'main'],
-    external: ['@neondatabase/serverless', 'jose'],
+    platform: 'node',
     write: false,
   });
   const outFile = join(tmpDir, 'worker-bundle.mjs');
