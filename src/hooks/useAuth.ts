@@ -22,6 +22,14 @@ interface UseAuthReturn {
   recarregar: () => Promise<void>;
 }
 
+const AUTH_SESSION_EVENT = 'sistema-escala:auth-session-changed';
+
+function notificarMudancaSessao() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
+  }
+}
+
 export function useAuth(): UseAuthReturn {
   const [usuario, setUsuario] = useState<AuthUser | null>(null);
   const [perfil, setPerfil] = useState<UsuarioPerfil | null>(null);
@@ -85,9 +93,18 @@ export function useAuth(): UseAuthReturn {
         });
     const { data: { subscription } } = authListener;
 
+    const onSessionChanged = () => {
+      clearTimeout(timeout);
+      if (mounted) {
+        void carregarSessao();
+      }
+    };
+    window.addEventListener(AUTH_SESSION_EVENT, onSessionChanged);
+
     return () => {
       mounted = false;
       clearTimeout(timeout);
+      window.removeEventListener(AUTH_SESSION_EVENT, onSessionChanged);
       subscription.unsubscribe();
     };
   }, [carregarSessao]);
@@ -96,6 +113,7 @@ export function useAuth(): UseAuthReturn {
     const result = await authService.loginComEmailSenha(email, senha);
     if (!result.error && result.data) {
       await carregarSessao();
+      notificarMudancaSessao();
     }
     return { error: result.error };
   }, [carregarSessao]);
@@ -104,6 +122,7 @@ export function useAuth(): UseAuthReturn {
     const result = await authService.logout();
     if (!result.error) {
       atualizarEstados(null, null);
+      notificarMudancaSessao();
     }
     return { error: result.error };
   }, [atualizarEstados]);
@@ -117,6 +136,7 @@ export function useAuth(): UseAuthReturn {
     const result = await authService.confirmarCodigoOtp(email, codigo);
     if (!result.error) {
       await carregarSessao();
+      notificarMudancaSessao();
     }
     return { error: result.error };
   }, [carregarSessao]);
