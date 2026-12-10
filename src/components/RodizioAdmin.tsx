@@ -105,13 +105,14 @@ export function RodizioAdmin() {
   const [salvandoHistorico, setSalvandoHistorico] = useState(false);
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      setErro('Timeout ao verificar permissões. Recarregue a página.');
-    }, 15000);
-    
+    if (loadingAuth) {
+      const timeout = setTimeout(() => {
+        setErro('Timeout ao verificar permissões. Recarregue a página.');
+      }, 15000);
+      return () => clearTimeout(timeout);
+    }
+
     carregarRodizios();
-    
-    return () => clearTimeout(timeout);
   }, [loadingAuth]);
 
   async function carregarRodizios() {
