@@ -114,19 +114,23 @@ export async function handleRodiziosRoute(
 
     const rows = await db.query<RodizioRow>(
       `SELECT ${RODIZIO_COLS} FROM public.rodizios
-       WHERE travado = true
+       WHERE travado = true OR status = 'travado'
        ORDER BY travado_em DESC NULLS LAST, data_inicio DESC`,
     );
     return okResponse(rows, 200, cors);
   }
 
+  function rodizioEstaTravado(rodizio: { travado?: boolean | null; status?: string | null }): boolean {
+    return Boolean(rodizio.travado) || rodizio.status === 'travado';
+  }
+
   if (path === '/api/rodizios/historico-travado-com-itens' && method === 'GET') {
-    const vinculo = exigirVinculo(sessao);
-    if (!vinculo.ok) return errorResponse(vinculo.error, vinculo.status, cors);
+    const gestor = exigirGestor(sessao);
+    if (!gestor.ok) return errorResponse(gestor.error, gestor.status, cors);
 
     const rodizios = await db.query<RodizioRow>(
       `SELECT ${RODIZIO_COLS} FROM public.rodizios
-       WHERE travado = true
+       WHERE travado = true OR status = 'travado'
        ORDER BY travado_em DESC NULLS LAST, data_inicio DESC`,
     );
     if (rodizios.length === 0) return okResponse([], 200, cors);
@@ -361,8 +365,11 @@ export async function handleRodiziosRoute(
     const { dataInicio, dataFim } = intervaloMes(ano, mes);
 
     const resultado = await db.transaction(async (tx) => {
+      // Lock transacional por mês/ano para impedir duplicação em requisições concorrentes.
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`rodizios_historico:${mesAno}`]);
+
       const existente = await tx.query<{ id: string }>(
-        `SELECT id FROM public.rodizios WHERE titulo = $1 AND travado = true LIMIT 1`,
+        `SELECT id FROM public.rodizios WHERE titulo = $1 AND (travado = true OR status = 'travado') LIMIT 1`,
         [tituloHistorico],
       );
       if (existente.length > 0) {
@@ -457,7 +464,7 @@ export async function handleRodiziosRoute(
         [rodizioId],
       );
       if (rodizios.length === 0) return { notFound: true as const };
-      if (rodizios[0].travado) {
+      if (rodizioEstaTravado(rodizios[0])) {
         return { conflict: 'Não é permitido alterar itens de um rodízio travado' };
       }
 
@@ -500,7 +507,7 @@ export async function handleRodiziosRoute(
       const atual = rodizios[0];
 
       if (acao === 'publicar') {
-        if (atual.travado) return { conflict: 'Rodízio travado não pode ser publicado diretamente' };
+        if (rodizioEstaTravado(atual)) return { conflict: 'Rodízio travado não pode ser publicado diretamente' };
         const rows = await tx.query<RodizioRow>(
           `UPDATE public.rodizios SET status = 'publicado' WHERE id = $1 RETURNING ${RODIZIO_COLS}`,
           [rodizioId],
@@ -509,7 +516,7 @@ export async function handleRodiziosRoute(
       }
 
       if (acao === 'cancelar') {
-        if (atual.travado) return { conflict: 'Rodízio travado não pode ser cancelado' };
+        if (rodizioEstaTravado(atual)) return { conflict: 'Rodízio travado não pode ser cancelado' };
         const rows = await tx.query<RodizioRow>(
           `UPDATE public.rodizios SET status = 'cancelado' WHERE id = $1 RETURNING ${RODIZIO_COLS}`,
           [rodizioId],
@@ -518,7 +525,7 @@ export async function handleRodiziosRoute(
       }
 
       // acao === 'travar'
-      if (atual.travado) return { conflict: 'Rodízio já está travado' };
+      if (rodizioEstaTravado(atual)) return { conflict: 'Rodízio já está travado' };
       const countRows = await tx.query<{ total: string | number }>(
         `SELECT count(*)::int AS total FROM public.rodizio_itens WHERE rodizio_id = $1`,
         [rodizioId],
@@ -584,7 +591,7 @@ export async function handleRodiziosRoute(
         [rodizioId],
       );
       if (rodizios.length === 0) return { notFound: true as const };
-      if (rodizios[0].travado) return { conflict: 'Rodízio travado não pode ser excluído' };
+      if (rodizioEstaTravado(rodizios[0])) return { conflict: 'Rodízio travado não pode ser excluído' };
       if (rodizios[0].status !== 'rascunho') {
         return { conflict: 'Apenas rodízios em rascunho podem ser excluídos' };
       }

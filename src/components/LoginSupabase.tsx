@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { isWorkerApiEnabled } from '../lib/workerApi';
 import { Mail, Lock, Send, Loader2, X, KeyRound } from 'lucide-react';
@@ -32,6 +32,17 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
 
   const { login, enviarMagicLink, confirmarCodigoOtp, cadastrar, recuperarSenha, atualizarSenha } = useAuth();
 
+  // Remove imediatamente o token de recuperação da barra de endereço após copiá-lo para o estado.
+  useEffect(() => {
+    if (!tokenRecuperacao || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('token')) return;
+    params.delete('token');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, document.title, nextUrl);
+  }, [tokenRecuperacao]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
@@ -59,6 +70,10 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
 
     try {
       if (usaOtpNeon && otpEnviado) {
+        if (!/^\d{6}$/.test(codigoOtp.trim())) {
+          setErro('Informe o código numérico de 6 dígitos enviado por email.');
+          return;
+        }
         const result = await confirmarCodigoOtp(email, codigoOtp);
         if (result.error) {
           setErro(result.error);
@@ -277,8 +292,10 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
                     id="codigo-otp"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    maxLength={6}
+                    pattern="\d{6}"
                     value={codigoOtp}
-                    onChange={(e) => setCodigoOtp(e.target.value)}
+                    onChange={(e) => setCodigoOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="000000"
                     required
                     className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tracking-widest"

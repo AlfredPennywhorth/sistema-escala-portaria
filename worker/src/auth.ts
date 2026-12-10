@@ -82,7 +82,7 @@ export function exigirVinculo(
     return {
       ok: false,
       status: 403,
-      error: 'Usuário autenticado sem vínculo cadastrado em usuarios_auxiliares.',
+      error: 'Usuário autenticado sem vínculo de acesso cadastrado.',
     };
   }
   return { ok: true, perfil: sessao.perfil };

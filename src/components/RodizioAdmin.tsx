@@ -197,18 +197,13 @@ export function RodizioAdmin() {
   }
 
 async function handleGerarSugestao(rodizio: Rodizio) {
-    console.log('[DEBUG] handleGerarSugestao iniciado para rodizio:', rodizio.id);
     setGerandoSugestao(true);
     setErro(null);
     try {
       const historicoResult = await rodiziosService.listarRodiziosTravadosComItens();
       const auxiliaresResult = await auxiliaresService.listarAuxiliares(false);
       const restricoesResult = await restricoesService.listarRestricoes({});
-      
-      console.log('[DEBUG] historicoResult:', historicoResult);
-      console.log('[DEBUG] auxiliaresResult:', auxiliaresResult);
-      console.log('[DEBUG] restricoesResult:', restricoesResult);
-      
+
       if (historicoResult.error || !historicoResult.data) {
         setErro('Erro ao carregar histórico de rodízios.');
         setGerandoSugestao(false);
@@ -250,9 +245,7 @@ async function handleGerarSugestao(rodizio: Rodizio) {
         historicoTravado: historicoResult.data,
       };
 
-      console.log('[DEBUG] entrada para gerarRodizioEquilibrado:', JSON.stringify(entrada, null, 2));
       const resultado = gerarRodizioEquilibrado(entrada);
-      console.log('[DEBUG] resultado da geração:', JSON.stringify(resultado, null, 2));
 
       if (resultado.itens.length === 0) {
         setErro('Não foi possível gerar itens. Verifique: auxiliares ativas, portas configuradas e período do rodízio.');
@@ -269,10 +262,8 @@ async function handleGerarSugestao(rodizio: Rodizio) {
         rodizioId: rodizio.id,
         rodizioTitulo: rodizio.titulo,
       };
-      console.log('[DEBUG] novoPreview:', JSON.stringify(novoPreview, null, 2));
       setPreviewSugestao(novoPreview);
-    } catch (err) {
-      console.error('[DEBUG] Erro no catch:', err);
+    } catch {
       setErro('Erro ao gerar sugestão de equilíbrio.');
     }
     setGerandoSugestao(false);

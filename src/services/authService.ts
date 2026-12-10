@@ -202,15 +202,19 @@ export async function confirmarCodigoOtp(email: string, codigo: string): Promise
   if (!email || email.trim() === '') {
     return { data: null, error: 'Email é obrigatório' };
   }
-  if (!codigo || codigo.trim() === '') {
+  const codigoLimpo = codigo.trim();
+  if (!codigoLimpo) {
     return { data: null, error: 'Informe o código recebido por email' };
   }
 
   if (isWorkerApiEnabled()) {
+    if (!/^\d{6}$/.test(codigoLimpo)) {
+      return { data: null, error: 'O código de acesso deve conter exatamente 6 dígitos numéricos' };
+    }
     try {
       const { error } = await obterNeonAuthClient().verifyOtp({
         email: email.trim(),
-        token: codigo.trim(),
+        token: codigoLimpo,
         type: 'email',
       });
       if (error) return { data: null, error: error.message };

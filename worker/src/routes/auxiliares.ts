@@ -1,4 +1,4 @@
-import { exigirGestor, exigirVinculo } from '../auth';
+import { ehGestor, exigirGestor, exigirVinculo } from '../auth';
 import { errorResponse, isValidUuid, okResponse, parseJsonBody } from '../http';
 import type { DbAdapter, SessaoAutenticada } from '../types';
 
@@ -15,6 +15,17 @@ export async function handleAuxiliaresRoute(
   if (path === '/api/auxiliares' && method === 'GET') {
     const vinculo = exigirVinculo(sessao);
     if (!vinculo.ok) return errorResponse(vinculo.error, vinculo.status, cors);
+
+    if (!ehGestor(vinculo.perfil.perfil)) {
+      // Perfil não-gestor recebe apenas identificação mínima de auxiliares ativas (sem dados de contato/PII).
+      const rows = await db.query(
+        `SELECT id, nome, ativa
+         FROM public.auxiliares
+         WHERE ativa = true
+         ORDER BY nome ASC`,
+      );
+      return okResponse(rows, 200, cors);
+    }
 
     const incluirInativas = url.searchParams.get('incluirInativas') === 'true';
     const rows = incluirInativas
@@ -68,6 +79,10 @@ export async function handleAuxiliaresRoute(
   if (method === 'GET') {
     const vinculo = exigirVinculo(sessao);
     if (!vinculo.ok) return errorResponse(vinculo.error, vinculo.status, cors);
+
+    if (!ehGestor(vinculo.perfil.perfil) && vinculo.perfil.auxiliar_id !== id) {
+      return errorResponse('Acesso negado aos dados de outra auxiliar.', 403, cors);
+    }
 
     const rows = await db.query(
       `SELECT id, nome, telefone, email, ativa, observacoes, created_at

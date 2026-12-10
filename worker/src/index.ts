@@ -7,6 +7,12 @@ import { handleRestricoesRoute } from './routes/restricoes';
 import { handleRodiziosRoute } from './routes/rodizios';
 import type { DbAdapter } from './types';
 
+const UUID_PATH_SEGMENT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function sanitizarPathParaLog(pathname: string): string {
+  return pathname.replace(UUID_PATH_SEGMENT_RE, ':id');
+}
+
 export interface WorkerDependencies {
   createDb?: (databaseUrl: string) => DbAdapter;
   createVerifier?: (neonAuthUrl: string) => JwtVerifier;
@@ -48,11 +54,12 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         return errorResponse(auth.error, auth.status, cors);
       }
 
+      const safePath = sanitizarPathParaLog(url.pathname);
       console.log(
         JSON.stringify({
           message: 'api request',
           method: request.method,
-          path: url.pathname,
+          path: safePath,
           perfil: auth.sessao.perfil?.perfil ?? 'sem_vinculo',
         }),
       );
@@ -70,8 +77,8 @@ export function createWorkerHandler(deps: WorkerDependencies = {}) {
         JSON.stringify({
           message: 'api request failed',
           method: request.method,
-          path: url.pathname,
-          error: error instanceof Error ? error.message : 'unknown_error',
+          path: sanitizarPathParaLog(url.pathname),
+          errorName: error instanceof Error ? error.name : 'UnknownError',
         }),
       );
       return errorResponse('Erro interno ao processar requisição.', 500, cors);

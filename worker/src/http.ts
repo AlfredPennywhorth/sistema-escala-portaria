@@ -80,10 +80,38 @@ export async function parseJsonBody<T = Record<string, unknown>>(
     return { ok: false, error: 'Corpo da requisição excede o limite permitido.', status: 413 };
   }
   try {
-    const raw = await request.text();
-    if (raw.length > maxBytes) {
-      return { ok: false, error: 'Corpo da requisição excede o limite permitido.', status: 413 };
+    let raw: string;
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => {});
+            return { ok: false, error: 'Corpo da requisição excede o limite permitido.', status: 413 };
+          }
+          chunks.push(value);
+        }
+      }
+      const merged = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      raw = new TextDecoder().decode(merged);
+    } else {
+      const buf = new Uint8Array(await request.arrayBuffer());
+      if (buf.byteLength > maxBytes) {
+        return { ok: false, error: 'Corpo da requisição excede o limite permitido.', status: 413 };
+      }
+      raw = new TextDecoder().decode(buf);
     }
+
     if (!raw.trim()) {
       return { ok: false, error: 'Corpo JSON obrigatório.', status: 400 };
     }

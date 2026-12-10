@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { isWorkerApiEnabled } from '../lib/workerApi';
 import { Lock, Mail, Loader2, AlertCircle, Check, Shield } from 'lucide-react';
 import clsx from 'clsx';
 import { LoginSupabase } from './LoginSupabase';
@@ -126,7 +127,7 @@ export function LoginPage() {
             </div>
             <h2 className="text-xl font-bold text-slate-800">Entrar</h2>
             <p className="text-slate-500 text-sm mt-1">
-              Use suas credenciais do Supabase
+              {isWorkerApiEnabled() ? 'Use suas credenciais de acesso' : 'Use suas credenciais do Supabase'}
             </p>
           </div>
 
@@ -146,7 +147,7 @@ export function LoginPage() {
 
         <div className="mt-6 text-center">
           <p className="text-blue-200 text-sm">
-            Credenciais: Supabase Auth
+            {isWorkerApiEnabled() ? 'Credenciais: Neon Auth' : 'Credenciais: Supabase Auth'}
           </p>
         </div>
       </div>
