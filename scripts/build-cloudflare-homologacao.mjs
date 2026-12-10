@@ -21,13 +21,21 @@ if (
   process.exit(1);
 }
 
-// O preview não pode publicar no hostname canônico. CF_PAGES_URL é a URL
+// Os previews legados não podem publicar no hostname canônico. CF_PAGES_URL é a URL
 // imutável do deployment fornecida pelo Cloudflare, não um alias de branch.
+// A branch workerPreviewBranch pode publicar tanto em preview quanto na URL fixa do projeto HML.
 if (
-  (branch === previewBranch || branch === identityPreviewBranch || branch === workerPreviewBranch) &&
+  (branch === previewBranch || branch === identityPreviewBranch) &&
   !/^https:\/\/[a-f0-9]+\.rodizio-portaria-neon-hml\.pages\.dev\/?$/.test(process.env.CF_PAGES_URL || '')
 ) {
   console.error('[Homologação] Preview exige URL de deployment isolado do projeto HML.');
+  process.exit(1);
+}
+if (
+  branch === workerPreviewBranch &&
+  !/^https:\/\/([a-f0-9]+\.)?rodizio-portaria-neon-hml\.pages\.dev\/?$/.test(process.env.CF_PAGES_URL || '')
+) {
+  console.error('[Homologação] Build do Worker exige domínio do projeto HML.');
   process.exit(1);
 }
 
