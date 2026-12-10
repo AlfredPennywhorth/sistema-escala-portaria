@@ -292,3 +292,52 @@ test('Rejects oversized multibyte JSON payload without Content-Length with HTTP 
   const res = await handler(req, BASE_ENV);
   assert.equal(res.status, 413);
 });
+
+test('Auxiliar cannot bypass locked history via /api/rodizios/:id, /historico-travado, or read phone numbers on published schedules', async () => {
+  const RODIZIO_PUBLICADO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const { handler, queries } = criarHandlerComMock((sql, params) => {
+    const perfil = perfilMockPorSql(sql, params);
+    if (perfil !== null) return perfil;
+    if (/FROM public\.rodizios WHERE id = \$1 LIMIT 1/i.test(sql)) {
+      if (params[0] === RODIZIO_TRAVADO_POR_STATUS) {
+        return [{ id: RODIZIO_TRAVADO_POR_STATUS, titulo: 'Dez/2026', status: 'travado', travado: true }];
+      }
+      if (params[0] === RODIZIO_PUBLICADO) {
+        return [{ id: RODIZIO_PUBLICADO, titulo: 'Jan/2027', status: 'publicado', travado: false }];
+      }
+    }
+    if (/FROM public\.rodizio_itens/i.test(sql)) {
+      return [{ id: 'i1', rodizio_id: RODIZIO_PUBLICADO, data: '2027-01-03', porta: 'Entrada', auxiliar: { id: AUX_PROPRIA, nome: 'Auxiliar A' } }];
+    }
+    return [];
+  });
+
+  // 1. GET /api/rodizios/historico-travado como auxiliar -> 403
+  const histList = await handler(
+    new Request('https://api.example.invalid/api/rodizios/historico-travado', {
+      headers: { Authorization: 'Bearer token-aux' },
+    }),
+    BASE_ENV,
+  );
+  assert.equal(histList.status, 403);
+
+  // 2. GET /api/rodizios/:travadoId como auxiliar -> 403
+  const lockedDetail = await handler(
+    new Request(`https://api.example.invalid/api/rodizios/${RODIZIO_TRAVADO_POR_STATUS}`, {
+      headers: { Authorization: 'Bearer token-aux' },
+    }),
+    BASE_ENV,
+  );
+  assert.equal(lockedDetail.status, 403);
+
+  // 3. GET /api/rodizios/:publicadoId como auxiliar -> 200 sem coluna telefone na query SQL
+  const pubDetail = await handler(
+    new Request(`https://api.example.invalid/api/rodizios/${RODIZIO_PUBLICADO}`, {
+      headers: { Authorization: 'Bearer token-aux' },
+    }),
+    BASE_ENV,
+  );
+  assert.equal(pubDetail.status, 200);
+  const itensSql = queries.find((q) => /FROM public\.rodizio_itens/i.test(q.sql))?.sql ?? '';
+  assert.doesNotMatch(itensSql, /telefone/i);
+});

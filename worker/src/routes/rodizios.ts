@@ -33,12 +33,19 @@ interface RodizioItemComAuxiliarRow {
 const RODIZIO_COLS = `id, titulo, data_inicio::text AS data_inicio, data_fim::text AS data_fim,
   status, travado, travado_em, observacoes, created_at`;
 
-async function buscarItensComAuxiliar(db: DbAdapter, rodizioId: string): Promise<RodizioItemComAuxiliarRow[]> {
+async function buscarItensComAuxiliar(
+  db: DbAdapter,
+  rodizioId: string,
+  incluirTelefone: boolean,
+): Promise<RodizioItemComAuxiliarRow[]> {
+  const auxJson = incluirTelefone
+    ? `json_build_object('id', a.id, 'nome', a.nome, 'telefone', a.telefone)`
+    : `json_build_object('id', a.id, 'nome', a.nome)`;
   return db.query<RodizioItemComAuxiliarRow>(
     `SELECT ri.id, ri.rodizio_id, ri.data::text AS data, ri.porta, ri.periodo,
             ri.auxiliar_id, ri.observacoes, ri.created_at,
             CASE WHEN a.id IS NOT NULL THEN
-              json_build_object('id', a.id, 'nome', a.nome, 'telefone', a.telefone)
+              ${auxJson}
             ELSE NULL END AS auxiliar
      FROM public.rodizio_itens ri
      LEFT JOIN public.auxiliares a ON a.id = ri.auxiliar_id
@@ -109,8 +116,8 @@ export async function handleRodiziosRoute(
   }
 
   if (path === '/api/rodizios/historico-travado' && method === 'GET') {
-    const vinculo = exigirVinculo(sessao);
-    if (!vinculo.ok) return errorResponse(vinculo.error, vinculo.status, cors);
+    const gestor = exigirGestor(sessao);
+    if (!gestor.ok) return errorResponse(gestor.error, gestor.status, cors);
 
     const rows = await db.query<RodizioRow>(
       `SELECT ${RODIZIO_COLS} FROM public.rodizios
@@ -191,19 +198,30 @@ export async function handleRodiziosRoute(
     if (!parsed.ok) return errorResponse(parsed.error, 400, cors);
     const { dataInicio, dataFim } = intervaloMes(parsed.ano, parsed.mes);
 
-    const rodizios = await db.query<RodizioRow>(
-      `SELECT ${RODIZIO_COLS} FROM public.rodizios
-       WHERE (status IN ('publicado', 'travado') OR travado = true)
-         AND data_inicio <= $1::date
-         AND data_fim >= $2::date
-       ORDER BY travado DESC, data_inicio DESC
-       LIMIT 1`,
-      [dataFim, dataInicio],
-    );
+    const isGestor = ehGestor(vinculo.perfil.perfil);
+    const rodizios = isGestor
+      ? await db.query<RodizioRow>(
+          `SELECT ${RODIZIO_COLS} FROM public.rodizios
+           WHERE (status IN ('publicado', 'travado') OR travado = true)
+             AND data_inicio <= $1::date
+             AND data_fim >= $2::date
+           ORDER BY travado DESC, data_inicio DESC
+           LIMIT 1`,
+          [dataFim, dataInicio],
+        )
+      : await db.query<RodizioRow>(
+          `SELECT ${RODIZIO_COLS} FROM public.rodizios
+           WHERE status = 'publicado' AND travado = false
+             AND data_inicio <= $1::date
+             AND data_fim >= $2::date
+           ORDER BY data_inicio DESC
+           LIMIT 1`,
+          [dataFim, dataInicio],
+        );
 
     if (rodizios.length === 0) return okResponse(null, 200, cors);
     const rodizio = rodizios[0];
-    const itens = await buscarItensComAuxiliar(db, rodizio.id);
+    const itens = await buscarItensComAuxiliar(db, rodizio.id, isGestor);
     return okResponse({ rodizio, itens }, 200, cors);
   }
 
@@ -224,11 +242,12 @@ export async function handleRodiziosRoute(
       [dataFim, dataInicio],
     );
 
+    const isGestor = ehGestor(vinculo.perfil.perfil);
     let rodizioOficial: RodizioRow | null = null;
     let historicoRealizado: RodizioRow | null = null;
     for (const r of rodizios) {
       if (r.titulo.includes('Histórico Realizado')) {
-        historicoRealizado = r;
+        if (isGestor) historicoRealizado = r;
       } else {
         rodizioOficial = r;
       }
@@ -568,16 +587,12 @@ export async function handleRodiziosRoute(
     if (rodizios.length === 0) return errorResponse('Rodízio não encontrado.', 404, cors);
 
     const rodizio = rodizios[0];
-    if (
-      !ehGestor(vinculo.perfil.perfil) &&
-      rodizio.status !== 'publicado' &&
-      rodizio.status !== 'travado' &&
-      !rodizio.travado
-    ) {
-      return errorResponse('Acesso negado a rodízio não publicado.', 403, cors);
+    const isGestor = ehGestor(vinculo.perfil.perfil);
+    if (!isGestor && (rodizioEstaTravado(rodizio) || rodizio.status !== 'publicado')) {
+      return errorResponse('Acesso negado a rodízio não disponível para este perfil.', 403, cors);
     }
 
-    const itens = await buscarItensComAuxiliar(db, rodizio.id);
+    const itens = await buscarItensComAuxiliar(db, rodizio.id, isGestor);
     return okResponse({ rodizio, itens }, 200, cors);
   }
 
