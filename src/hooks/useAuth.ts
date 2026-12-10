@@ -15,6 +15,7 @@ interface UseAuthReturn {
   login: (email: string, senha: string) => Promise<{ error: string | null }>;
   logout: () => Promise<{ error: string | null }>;
   enviarMagicLink: (email: string) => Promise<{ error: string | null }>;
+  confirmarCodigoOtp: (email: string, codigo: string) => Promise<{ error: string | null }>;
   cadastrar: (email: string, senha: string) => Promise<{ error: string | null }>;
   recuperarSenha: (email: string) => Promise<{ error: string | null }>;
   atualizarSenha: (novaSenha: string) => Promise<{ error: string | null }>;
@@ -112,6 +113,14 @@ export function useAuth(): UseAuthReturn {
     return { error: result.error };
   }, []);
 
+  const confirmarCodigoOtp = useCallback(async (email: string, codigo: string) => {
+    const result = await authService.confirmarCodigoOtp(email, codigo);
+    if (!result.error) {
+      await carregarSessao();
+    }
+    return { error: result.error };
+  }, [carregarSessao]);
+
   const cadastrar = useCallback(async (email: string, senha: string) => {
     const result = await authService.cadastrarComEmailSenha(email, senha);
     return { error: result.error };
@@ -137,6 +146,7 @@ export function useAuth(): UseAuthReturn {
     login,
     logout,
     enviarMagicLink,
+    confirmarCodigoOtp,
     cadastrar,
     recuperarSenha,
     atualizarSenha,

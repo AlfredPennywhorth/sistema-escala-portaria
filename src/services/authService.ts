@@ -198,6 +198,41 @@ export async function enviarMagicLink(email: string, redirectTo?: string): Promi
   }
 }
 
+export async function confirmarCodigoOtp(email: string, codigo: string): Promise<ServiceResult<null>> {
+  if (!email || email.trim() === '') {
+    return { data: null, error: 'Email é obrigatório' };
+  }
+  if (!codigo || codigo.trim() === '') {
+    return { data: null, error: 'Informe o código recebido por email' };
+  }
+
+  if (isWorkerApiEnabled()) {
+    try {
+      const { error } = await obterNeonAuthClient().verifyOtp({
+        email: email.trim(),
+        token: codigo.trim(),
+        type: 'email',
+      });
+      if (error) return { data: null, error: error.message };
+      return { data: null, error: null };
+    } catch {
+      return { data: null, error: 'Erro ao validar código de acesso' };
+    }
+  }
+
+  try {
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: codigo.trim(),
+      type: 'email',
+    });
+    if (error) return { data: null, error: error.message };
+    return { data: null, error: null };
+  } catch {
+    return { data: null, error: 'Erro ao validar código de acesso' };
+  }
+}
+
 export async function cadastrarComEmailSenha(email: string, senha: string): Promise<ServiceResult<AuthUser>> {
   if (!email || email.trim() === '') {
     return { data: null, error: 'Email é obrigatório' };

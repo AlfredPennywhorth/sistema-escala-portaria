@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { Mail, Lock, Send, Loader2, X } from 'lucide-react';
+import { isWorkerApiEnabled } from '../lib/workerApi';
+import { Mail, Lock, Send, Loader2, X, KeyRound } from 'lucide-react';
 import clsx from 'clsx';
 
 interface LoginSupabaseProps {
@@ -9,14 +10,17 @@ interface LoginSupabaseProps {
 }
 
 export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) {
+  const usaOtpNeon = isWorkerApiEnabled();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [codigoOtp, setCodigoOtp] = useState('');
+  const [otpEnviado, setOtpEnviado] = useState(false);
   const [modo, setModo] = useState<'senha' | 'magiclink' | 'cadastro' | 'recuperacao' | 'atualizar'>(() => window.location.hash.includes('type=recovery') ? 'atualizar' : 'senha');
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
 
-  const { login, enviarMagicLink, cadastrar, recuperarSenha, atualizarSenha } = useAuth();
+  const { login, enviarMagicLink, confirmarCodigoOtp, cadastrar, recuperarSenha, atualizarSenha } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,10 +48,25 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
     setCarregando(true);
 
     try {
+      if (usaOtpNeon && otpEnviado) {
+        const result = await confirmarCodigoOtp(email, codigoOtp);
+        if (result.error) {
+          setErro(result.error);
+        } else {
+          setCodigoOtp('');
+          setOtpEnviado(false);
+          if (onClose) onClose();
+        }
+        return;
+      }
+
       const result = await enviarMagicLink(email);
 
       if (result.error) {
         setErro(result.error);
+      } else if (usaOtpNeon) {
+        setOtpEnviado(true);
+        setSucesso('Código de 6 dígitos enviado para seu email! Digite o código abaixo para entrar.');
       } else {
         setSucesso('Link de acesso enviado para seu email!');
         setEmail('');
@@ -167,7 +186,7 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
                   : 'text-gray-500 hover:text-gray-700'
               )}
             >
-              Link Email
+              {usaOtpNeon ? 'Código Email' : 'Link Email'}
             </button>
             <button
               type="button"
@@ -219,6 +238,39 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
                     required
                     className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
+                </div>
+              </div>
+            )}
+
+            {modo === 'magiclink' && usaOtpNeon && otpEnviado && (
+              <div className="mb-4">
+                <label htmlFor="codigo-otp" className="block text-sm font-medium text-gray-700 mb-1">
+                  Código recebido por email
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <KeyRound className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    type="text"
+                    id="codigo-otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={codigoOtp}
+                    onChange={(e) => setCodigoOtp(e.target.value)}
+                    placeholder="000000"
+                    required
+                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tracking-widest"
+                  />
+                </div>
+                <div className="flex justify-end mt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setOtpEnviado(false); setCodigoOtp(''); setErro(null); setSucesso(null); }}
+                    className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+                  >
+                    Reenviar código
+                  </button>
                 </div>
               </div>
             )}
@@ -293,10 +345,15 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
                   <Lock className="h-5 w-5" />
                   Atualizar Senha
                 </>
+              ) : usaOtpNeon && otpEnviado ? (
+                <>
+                  <KeyRound className="h-5 w-5" />
+                  Confirmar Código
+                </>
               ) : (
                 <>
                   <Send className="h-5 w-5" />
-                  Enviar Link
+                  {usaOtpNeon ? 'Enviar Código' : 'Enviar Link'}
                 </>
               )}
             </button>
