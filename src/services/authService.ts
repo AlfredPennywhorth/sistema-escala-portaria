@@ -5,6 +5,19 @@ import type { AuthUser, UsuarioPerfil, PerfilUsuario } from '../types/auth';
 import type { ServiceResult } from '../types/auth';
 
 export async function obterSessaoAtual(): Promise<ServiceResult<import('@supabase/supabase-js').Session | null>> {
+  if (isWorkerApiEnabled()) {
+    try {
+      const { data, error } = await obterNeonAuthClient().getSession();
+      if (error) return { data: null, error: error.message };
+      return {
+        data: (data.session as unknown as import('@supabase/supabase-js').Session | null) ?? null,
+        error: null,
+      };
+    } catch {
+      return { data: null, error: 'Erro ao obter sessão' };
+    }
+  }
+
   try {
     const { data, error } = await supabase.auth.getSession();
 
@@ -152,6 +165,21 @@ export async function enviarMagicLink(email: string, redirectTo?: string): Promi
     return { data: null, error: 'Email é obrigatório' };
   }
 
+  if (isWorkerApiEnabled()) {
+    try {
+      const { error } = await obterNeonAuthClient().signInWithOtp({
+        email: email.trim(),
+        options: {
+          emailRedirectTo: redirectTo || window.location.origin,
+        },
+      });
+      if (error) return { data: null, error: error.message };
+      return { data: null, error: null };
+    } catch {
+      return { data: null, error: 'Erro ao enviar código de acesso' };
+    }
+  }
+
   try {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
@@ -177,6 +205,29 @@ export async function cadastrarComEmailSenha(email: string, senha: string): Prom
 
   if (!senha || senha.length < 6) {
     return { data: null, error: 'Senha deve ter pelo menos 6 caracteres' };
+  }
+
+  if (isWorkerApiEnabled()) {
+    try {
+      const { data, error } = await obterNeonAuthClient().signUp({
+        email: email.trim(),
+        password: senha,
+      });
+      if (error) return { data: null, error: error.message };
+      if (!data.user) return { data: null, error: 'Falha ao criar conta' };
+      return {
+        data: {
+          id: data.user.id,
+          email: data.user.email ?? '',
+          email_confirmed_at: data.user.email_confirmed_at ?? null,
+          created_at: data.user.created_at ?? new Date().toISOString(),
+          updated_at: data.user.updated_at ?? new Date().toISOString(),
+        },
+        error: null,
+      };
+    } catch {
+      return { data: null, error: 'Erro ao cadastrar' };
+    }
   }
 
   try {
@@ -212,6 +263,18 @@ export async function recuperarSenha(email: string, redirectTo?: string): Promis
     return { data: null, error: 'Email é obrigatório' };
   }
 
+  if (isWorkerApiEnabled()) {
+    try {
+      const { error } = await obterNeonAuthClient().resetPasswordForEmail(email.trim(), {
+        redirectTo: redirectTo || window.location.origin,
+      });
+      if (error) return { data: null, error: error.message };
+      return { data: null, error: null };
+    } catch {
+      return { data: null, error: 'Erro ao solicitar recuperação' };
+    }
+  }
+
   try {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: redirectTo || window.location.origin,
@@ -230,6 +293,16 @@ export async function recuperarSenha(email: string, redirectTo?: string): Promis
 export async function atualizarSenha(novaSenha: string): Promise<ServiceResult<null>> {
   if (!novaSenha || novaSenha.length < 6) {
     return { data: null, error: 'A nova senha deve ter pelo menos 6 caracteres' };
+  }
+
+  if (isWorkerApiEnabled()) {
+    try {
+      const { error } = await obterNeonAuthClient().updateUser({ password: novaSenha });
+      if (error) return { data: null, error: error.message };
+      return { data: null, error: null };
+    } catch {
+      return { data: null, error: 'Erro ao atualizar senha' };
+    }
   }
 
   try {
