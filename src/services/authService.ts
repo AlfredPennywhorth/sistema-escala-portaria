@@ -325,12 +325,59 @@ export async function recuperarSenha(email: string, redirectTo?: string): Promis
   }
 }
 
-export async function atualizarSenha(novaSenha: string): Promise<ServiceResult<null>> {
+export async function redefinirSenhaComToken(
+  novaSenha: string,
+  token: string,
+): Promise<ServiceResult<null>> {
+  if (!novaSenha || novaSenha.length < 6) {
+    return { data: null, error: 'A nova senha deve ter pelo menos 6 caracteres' };
+  }
+  if (!token || token.trim() === '') {
+    return { data: null, error: 'Token de recuperação inválido ou ausente' };
+  }
+
+  const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
+  if (!authUrl) {
+    return { data: null, error: 'Serviço de autenticação não configurado' };
+  }
+
+  try {
+    const endpoint = `${authUrl.replace(/\/+$/, '')}/reset-password`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        newPassword: novaSenha,
+        token: token.trim(),
+      }),
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | { message?: string; error?: string }
+      | null;
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: payload?.message || payload?.error || 'Link de recuperação inválido ou expirado. Solicite um novo.',
+      };
+    }
+
+    return { data: null, error: null };
+  } catch {
+    return { data: null, error: 'Falha ao conectar ao serviço de redefinição de senha' };
+  }
+}
+
+export async function atualizarSenha(novaSenha: string, token?: string): Promise<ServiceResult<null>> {
   if (!novaSenha || novaSenha.length < 6) {
     return { data: null, error: 'A nova senha deve ter pelo menos 6 caracteres' };
   }
 
   if (isWorkerApiEnabled()) {
+    if (token && token.trim()) {
+      return redefinirSenhaComToken(novaSenha, token);
+    }
     try {
       const { error } = await obterNeonAuthClient().updateUser({ password: novaSenha });
       if (error) return { data: null, error: error.message };

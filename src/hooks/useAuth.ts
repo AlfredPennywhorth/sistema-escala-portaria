@@ -18,7 +18,7 @@ interface UseAuthReturn {
   confirmarCodigoOtp: (email: string, codigo: string) => Promise<{ error: string | null }>;
   cadastrar: (email: string, senha: string) => Promise<{ error: string | null }>;
   recuperarSenha: (email: string) => Promise<{ error: string | null }>;
-  atualizarSenha: (novaSenha: string) => Promise<{ error: string | null }>;
+  atualizarSenha: (novaSenha: string, token?: string) => Promise<{ error: string | null }>;
   recarregar: () => Promise<void>;
 }
 
@@ -151,8 +151,8 @@ export function useAuth(): UseAuthReturn {
     return { error: result.error };
   }, []);
 
-  const atualizarSenha = useCallback(async (novaSenha: string) => {
-    const result = await authService.atualizarSenha(novaSenha);
+  const atualizarSenha = useCallback(async (novaSenha: string, token?: string) => {
+    const result = await authService.atualizarSenha(novaSenha, token);
     return { error: result.error };
   }, []);
 

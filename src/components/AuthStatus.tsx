@@ -8,9 +8,17 @@ interface AuthStatusProps {
   compact?: boolean;
 }
 
+function temRecuperacaoNaUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.hash.includes('type=recovery') ||
+    Boolean(new URLSearchParams(window.location.search).get('token'))
+  );
+}
+
 export function AuthStatus({ compact = false }: AuthStatusProps) {
   const { usuario, isAdmin, isAuxiliar, isCoordenadora, loading, logout } = useAuth();
-  const [mostrarLogin, setMostrarLogin] = useState(false);
+  const [mostrarLogin, setMostrarLogin] = useState(() => temRecuperacaoNaUrl());
 
   const handleLogout = async () => {
     await logout();
@@ -83,36 +91,52 @@ export function AuthStatus({ compact = false }: AuthStatusProps) {
   );
 
   return (
-    <div className={cn(
-      "flex flex-wrap items-center gap-2 max-w-full",
-      compact ? "" : "px-3 py-2 bg-gray-50 rounded-lg"
-    )}>
-      <div className="flex items-center gap-2 min-w-0">
-        <User className="h-4 w-4 text-gray-600 shrink-0" />
-        <span className="text-sm font-medium text-gray-700 truncate max-w-[140px]" title={usuario.email}>
-          {usuario.email}
-        </span>
+    <>
+      <div className={cn(
+        "flex flex-wrap items-center gap-2 max-w-full",
+        compact ? "" : "px-3 py-2 bg-gray-50 rounded-lg"
+      )}>
+        <div className="flex items-center gap-2 min-w-0">
+          <User className="h-4 w-4 text-gray-600 shrink-0" />
+          <span className="text-sm font-medium text-gray-700 truncate max-w-[140px]" title={usuario.email}>
+            {usuario.email}
+          </span>
+        </div>
+
+        <div className={cn(perfilBadgeClass, "shrink-0")}>
+          {perfilIcone()}
+          {perfilTexto()}
+        </div>
+
+        {!isAdmin && !isCoordenadora && (
+          <div title="Você não tem perfil de administrador. Algumas funções podem estar bloqueadas.">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+          title="Sair"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
 
-      <div className={cn(perfilBadgeClass, "shrink-0")}>
-        {perfilIcone()}
-        {perfilTexto()}
-      </div>
-
-      {!isAdmin && !isCoordenadora && (
-        <div title="Você não tem perfil de administrador. Algumas funções podem estar bloqueadas.">
-          <AlertTriangle className="h-4 w-4 text-amber-500" />
+      {mostrarLogin && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md relative">
+            <button
+              onClick={() => setMostrarLogin(false)}
+              className="absolute -top-8 right-0 p-2 text-white hover:text-gray-200"
+            >
+              ✕ Fechar
+            </button>
+            <LoginSupabase onClose={() => setMostrarLogin(false)} />
+          </div>
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="p-1 text-gray-400 hover:text-red-500 transition-colors"
-        title="Sair"
-      >
-        <LogOut className="h-4 w-4" />
-      </button>
-    </div>
+    </>
   );
 }

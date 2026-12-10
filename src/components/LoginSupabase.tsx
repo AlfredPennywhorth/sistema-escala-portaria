@@ -9,13 +9,23 @@ interface LoginSupabaseProps {
   compact?: boolean;
 }
 
+function obterTokenRecuperacaoUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const token = new URLSearchParams(window.location.search).get('token');
+  return token && token.trim() ? token.trim() : null;
+}
+
 export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) {
   const usaOtpNeon = isWorkerApiEnabled();
+  const [tokenRecuperacao, setTokenRecuperacao] = useState<string | null>(() => obterTokenRecuperacaoUrl());
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
   const [codigoOtp, setCodigoOtp] = useState('');
   const [otpEnviado, setOtpEnviado] = useState(false);
-  const [modo, setModo] = useState<'senha' | 'magiclink' | 'cadastro' | 'recuperacao' | 'atualizar'>(() => window.location.hash.includes('type=recovery') ? 'atualizar' : 'senha');
+  const [modo, setModo] = useState<'senha' | 'magiclink' | 'cadastro' | 'recuperacao' | 'atualizar'>(() =>
+    window.location.hash.includes('type=recovery') || Boolean(obterTokenRecuperacaoUrl()) ? 'atualizar' : 'senha'
+  );
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -123,19 +133,30 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
     e.preventDefault();
     setErro(null);
     setSucesso(null);
+
+    if (senha !== confirmarSenha) {
+      setErro('As senhas informadas não conferem.');
+      return;
+    }
+
     setCarregando(true);
 
     try {
-      const result = await atualizarSenha(senha);
+      const result = await atualizarSenha(senha, tokenRecuperacao ?? undefined);
 
       if (result.error) {
         setErro(result.error);
       } else {
-        setSucesso('Senha atualizada com sucesso!');
+        setSenha('');
+        setConfirmarSenha('');
+        setTokenRecuperacao(null);
+        if (typeof window !== 'undefined' && (window.location.search.includes('token=') || window.location.hash.includes('type=recovery'))) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        setSucesso('Senha redefinida com sucesso! Agora você já pode entrar com sua nova senha.');
         setTimeout(() => {
           setModo('senha');
-          if (onClose) onClose();
-        }, 2000);
+        }, 1800);
       }
     } finally {
       setCarregando(false);
@@ -276,7 +297,7 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
             )}
 
             {(modo === 'senha' || modo === 'cadastro' || modo === 'atualizar') && (
-              <div className="mb-6">
+              <div className={modo === 'atualizar' ? 'mb-4' : 'mb-6'}>
                 <label htmlFor="senha" className="block text-sm font-medium text-gray-700 mb-1">
                   {modo === 'atualizar' ? 'Nova Senha' : 'Senha'}
                 </label>
@@ -290,6 +311,29 @@ export function LoginSupabase({ onClose, compact = false }: LoginSupabaseProps) 
                     value={senha}
                     onChange={(e) => setSenha(e.target.value)}
                     placeholder={modo === 'atualizar' ? "Sua nova senha" : "Sua senha"}
+                    required
+                    minLength={6}
+                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+            )}
+
+            {modo === 'atualizar' && (
+              <div className="mb-6">
+                <label htmlFor="confirmar-senha" className="block text-sm font-medium text-gray-700 mb-1">
+                  Confirmar Nova Senha
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <Lock className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    type="password"
+                    id="confirmar-senha"
+                    value={confirmarSenha}
+                    onChange={(e) => setConfirmarSenha(e.target.value)}
+                    placeholder="Repita sua nova senha"
                     required
                     minLength={6}
                     className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
