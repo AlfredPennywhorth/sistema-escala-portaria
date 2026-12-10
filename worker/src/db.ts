@@ -8,7 +8,7 @@ import type { DbAdapter, QueryResultRow, SqlClient } from './types';
 export function createNeonDb(databaseUrl: string): DbAdapter {
   const httpSql = neon(databaseUrl);
 
-  const query = async <T extends QueryResultRow = QueryResultRow>(
+  const query = async <T extends object = QueryResultRow>(
     text: string,
     params: unknown[] = [],
   ): Promise<T[]> => {
@@ -22,7 +22,7 @@ export function createNeonDb(databaseUrl: string): DbAdapter {
     try {
       await client.query('BEGIN');
       const txClient: SqlClient = {
-        async query<R extends QueryResultRow = QueryResultRow>(
+        async query<R extends object = QueryResultRow>(
           text: string,
           params: unknown[] = [],
         ): Promise<R[]> {

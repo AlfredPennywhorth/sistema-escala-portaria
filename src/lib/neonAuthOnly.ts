@@ -4,7 +4,7 @@ let authClient: ReturnType<typeof createClient>['auth'] | null = null;
 
 /**
  * Cliente exclusivo de autenticação Neon Auth para o modo Cloudflare Worker.
- * Nunca utiliza a Neon Data API (apirest); todas as consultas de dados passam pelo Worker.
+ * Nunca utiliza a Neon Data API; todas as consultas de dados passam pelo Worker.
  */
 export function obterNeonAuthClient() {
   if (authClient) return authClient;

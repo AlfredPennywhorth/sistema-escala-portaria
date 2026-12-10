@@ -20,7 +20,7 @@ export interface QueryResultRow {
 }
 
 export interface SqlClient {
-  query<T extends QueryResultRow = QueryResultRow>(
+  query<T extends object = QueryResultRow>(
     text: string,
     params?: unknown[],
   ): Promise<T[]>;
